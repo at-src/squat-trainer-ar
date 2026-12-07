@@ -1,5 +1,5 @@
 import {Interactable} from "SpectaclesInteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
-import {RepTracker, RepRecord, HeadSample, TracePoint, describeSet, idealRepTrace, sampleTrace, traceDuration} from "./RepTracker"
+import {RepTracker, RepRecord, HeadSample, describeSet} from "./RepTracker"
 import {SquatTrainerUI, ChartRep, SummaryData, EXERCISE_NAMES} from "./SquatTrainerUI"
 import {GhostFigure, STANDING_HIP_Y} from "./GhostFigure"
 import {FeedbackFx} from "./FeedbackFx"
@@ -19,6 +19,13 @@ import {
   countdownLabel,
   COUNTDOWN_STEP_S,
   COUNTDOWN_GO_S,
+  GHOST_TRIGGER_CM,
+  ReplayPoint,
+  idealReplay,
+  lastRepReplay,
+  replayDuration,
+  replayBottomTime,
+  sampleReplay,
 } from "./WorkoutLogic"
 
 export type GhostMode = "last" | "ideal"
@@ -197,12 +204,13 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private forward = new vec3(0, 0, -1)
   private right = new vec3(1, 0, 0)
   private faceUser = quat.quatIdentity()
-  private ghostClock = 0
-  private ghostPauseS = 1
+  private replay: ReplayPoint[] = []
+  private replayStartT = 0
+  private descending = false
+  private descentT = 0
+  private lastLeadS = 0
   private figure: GhostFigure
   private echoes: GhostFigure[] = []
-  private depthHistory: {t: number; d: number}[] = []
-  private ghostTime = 0
   private fx: FeedbackFx
 
   onAwake(): void {
@@ -297,7 +305,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   toggleGhost(): void {
     this.ghostMode = this.ghostMode === "last" ? "ideal" : "last"
     this.ui.setGhostLabel(this.ghostMode === "last" ? "GHOST: LAST" : "GHOST: IDEAL")
-    this.ghostClock = 0
+    this.replay = []
     this.figure.setTint(this.ghostMode === "last" ? this.ghostLastColor : this.ghostIdealColor)
     for (const e of this.echoes) e.setTintIndex(this.ghostMode === "last" ? 0 : 1)
   }
@@ -370,7 +378,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
       const drop = Math.max(0, this.tracker.currentDropCm)
       this.ui.setGauge(drop, drop >= this.tracker.targetCm || (this.tracker.phase === "inRep" && this.tracker.targetReached))
       this.checkCrossing(drop)
+      this.trackDescent(s.t, drop)
     }
+    if (this.ghost.enabled) this.refreshGhostPose()
   }
 
   // Pulses the line when the head drops through it.
@@ -411,7 +421,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.ui.hideCountdown()
     this.ui.setExercise(this.exercise, this.setNumber)
     this.setSetVisible(true)
-    this.ghostClock = 0
+    this.replay = []
+    this.descending = false
+    this.lastLeadS = 0
     this.prevDrop = 0
     this.ui.setTimer(formatRaceTime(0))
     this.ui.setStreak(0, false)
@@ -484,7 +496,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
     if (rep.leaning) this.ui.setStatus(rep.shallow ? "LEANING, TOO SHALLOW" : "LEANING", true)
     else if (rep.shallow) this.ui.setStatus("TOO SHALLOW", true)
     else this.ui.setStatus("GOOD DEPTH", false)
-    if (this.ghostMode === "last") this.ghostClock = 0
+    // Time from this rep's descent trigger to its start, so the next last-rep replay is aligned to the trigger too.
+    if (this.descending) this.lastLeadS = Math.max(0, this.lastT - rep.durationS - this.descentT)
   }
 
   // Ends the running set: stops the timer, scores it, stores bests and shows the summary panel.
@@ -653,38 +666,63 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.placeAroundLine(standing - target)
   }
 
+  // The ghost stands still between reps. Each time the user starts a descent the replay restarts from t = 0,
+  // on the same clock as the head samples, so the ghost goes down together with the user.
   private updateGhost(dt: number): void {
     if (!this.ghost.enabled) return
-    let trace: TracePoint[]
-    if (this.ghostMode === "ideal") trace = idealRepTrace(this.tracker.targetCm)
-    else trace = this.tracker.lastRep ? this.tracker.lastRep.trace : []
-    const dur = traceDuration(trace)
-    if (dur <= 0) {
-      this.ghostDropCm = 0
-    } else {
-      this.ghostClock += dt
-      if (this.ghostClock > dur + this.ghostPauseS) this.ghostClock = 0
-      this.ghostDropCm = this.ghostClock > dur ? 0 : Math.max(0, sampleTrace(trace, this.ghostClock))
-    }
-    this.figure.setDepth(this.ghostDropCm)
+    this.refreshGhostPose()
     this.figure.update(dt)
-    this.updateEchoes(dt)
   }
 
-  // Trail: two dim copies replay the ghost's pose a moment later, leaving a short fading streak when it moves.
-  private updateEchoes(dt: number): void {
-    this.ghostTime += dt
-    this.depthHistory.push({t: this.ghostTime, d: this.ghostDropCm})
-    while (this.depthHistory.length > 2 && this.depthHistory[1].t < this.ghostTime - 0.3) this.depthHistory.shift()
-    for (let i = 0; i < this.echoes.length; i++) {
-      const want = this.ghostTime - 0.08 * (i + 1)
-      let d = this.depthHistory[0].d
-      for (const h of this.depthHistory) {
-        if (h.t > want) break
-        d = h.d
+  private refreshGhostPose(): void {
+    if (this.replay.length === 0) {
+      this.ghostDropCm = 0
+    } else {
+      const gt = this.lastT - this.replayStartT
+      if (gt > replayDuration(this.replay)) {
+        this.replay = []
+        this.ghostDropCm = 0
+      } else {
+        this.ghostDropCm = Math.max(0, sampleReplay(this.replay, gt))
       }
-      this.echoes[i].setDepth(d)
     }
+    this.figure.setDepth(this.ghostDropCm)
+    // Trail: the two dim echoes play the same replay a moment later.
+    for (let i = 0; i < this.echoes.length; i++) {
+      const gt = this.lastT - this.replayStartT - 0.08 * (i + 1)
+      this.echoes[i].setDepth(this.replay.length > 0 ? Math.max(0, sampleReplay(this.replay, gt)) : 0)
+    }
+  }
+
+  // Watches the head drop: passing the trigger starts a descent (and the ghost replay); rising back above half the
+  // trigger while standing ends it. Records when the user's rep was deepest so the next last-rep replay matches it.
+  private trackDescent(t: number, drop: number): void {
+    if (!this.descending) {
+      if (drop >= GHOST_TRIGGER_CM && (this.tracker.phase === "standing" || this.tracker.phase === "inRep")) {
+        this.descending = true
+        this.descentT = t
+        this.startGhostReplay(t)
+      }
+      return
+    }
+    if (this.tracker.phase === "standing" && drop < GHOST_TRIGGER_CM / 2) this.descending = false
+  }
+
+  private startGhostReplay(t: number): void {
+    if (this.exercise !== "squat") return
+    const last = this.tracker.lastRep
+    if (this.ghostMode === "last" && last && last.trace.length > 1) this.replay = lastRepReplay(last.trace, this.lastLeadS)
+    else this.replay = idealReplay(this.tracker.targetCm)
+    this.replayStartT = t
+  }
+
+  // Ghost replay timing, for tests: seconds from the trigger to the replay's bottom, and whether it is playing.
+  get ghostReplayBottomS(): number {
+    return replayBottomTime(this.replay)
+  }
+
+  get ghostReplaying(): boolean {
+    return this.replay.length > 0
   }
 
   private setSetVisible(visible: boolean): void {

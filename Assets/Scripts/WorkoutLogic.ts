@@ -221,3 +221,75 @@ export function countdownLabel(elapsed: number): string | null {
   if (elapsed < 3 * COUNTDOWN_STEP_S + COUNTDOWN_GO_S) return "GO"
   return null
 }
+
+// ---- Ghost replay timing ----
+
+export interface ReplayPoint {
+  t: number
+  dropCm: number
+}
+
+// Head drop at which a descent counts as started and the ghost replay restarts from t = 0.
+export const GHOST_TRIGGER_CM = 4
+// Ideal tempo: down, hold at the bottom, up (seconds).
+export const IDEAL_DOWN_S = 1.5
+export const IDEAL_HOLD_S = 0.3
+export const IDEAL_UP_S = 1.2
+
+function ease(u: number): number {
+  const c = Math.max(0, Math.min(1, u))
+  return 0.5 - 0.5 * Math.cos(Math.PI * c)
+}
+
+// Ideal rep replay with t = 0 at the start of the descent: eased down to the target, a short hold, eased back up.
+export function idealReplay(targetCm: number): ReplayPoint[] {
+  const pts: ReplayPoint[] = []
+  const n = 15
+  for (let i = 0; i <= n; i++) pts.push({t: (IDEAL_DOWN_S * i) / n, dropCm: targetCm * ease(i / n)})
+  pts.push({t: IDEAL_DOWN_S + IDEAL_HOLD_S, dropCm: targetCm})
+  for (let i = 1; i <= n; i++) pts.push({t: IDEAL_DOWN_S + IDEAL_HOLD_S + (IDEAL_UP_S * i) / n, dropCm: targetCm * (1 - ease(i / n))})
+  return pts
+}
+
+// Replay of the user's previous rep, time-aligned to its own descent trigger: t = 0 is when that rep's head
+// drop passed the trigger, so the ghost reaches its bottom at the same time after the trigger as the user did.
+// trace times start at the rep start; leadS is the time from the trigger to the rep start.
+export function lastRepReplay(trace: {t: number; dropCm: number}[], leadS: number): ReplayPoint[] {
+  const pts: ReplayPoint[] = [{t: 0, dropCm: Math.min(GHOST_TRIGGER_CM, trace.length > 0 ? trace[0].dropCm : 0)}]
+  for (const p of trace) pts.push({t: p.t + Math.max(0, leadS), dropCm: Math.max(0, p.dropCm)})
+  const end = pts[pts.length - 1]
+  if (end.dropCm > 0) pts.push({t: end.t + 0.2, dropCm: 0})
+  return pts
+}
+
+export function replayDuration(pts: ReplayPoint[]): number {
+  return pts.length > 0 ? pts[pts.length - 1].t : 0
+}
+
+// Time at which the replay is deepest.
+export function replayBottomTime(pts: ReplayPoint[]): number {
+  let best = 0
+  let bt = 0
+  for (const p of pts) {
+    if (p.dropCm > best) {
+      best = p.dropCm
+      bt = p.t
+    }
+  }
+  return bt
+}
+
+// Drop at time t, linear between points; 0 before the start and after the end.
+export function sampleReplay(pts: ReplayPoint[], t: number): number {
+  if (pts.length === 0 || t < 0 || t > pts[pts.length - 1].t) return 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]
+    const b = pts[i]
+    if (t <= b.t) {
+      const span = b.t - a.t
+      const k = span > 1e-6 ? (t - a.t) / span : 1
+      return a.dropCm + (b.dropCm - a.dropCm) * k
+    }
+  }
+  return pts[pts.length - 1].dropCm
+}

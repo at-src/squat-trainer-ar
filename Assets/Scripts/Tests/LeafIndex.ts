@@ -11,6 +11,7 @@ import {GhostButtonReachScenario} from "./GhostButtonReachScenario"
 import {GhostInViewScenario} from "./GhostInViewScenario"
 import {WallSitScenario} from "./WallSitScenario"
 import {LungeScenario} from "./LungeScenario"
+import {GhostSyncScenario} from "./GhostSyncScenario"
 
 // Registers the squat trainer LEAF scenarios.
 @component
@@ -28,5 +29,6 @@ export class LeafIndex extends BaseScriptComponent {
     {id: "ghost-in-camera-view", typename: GhostInViewScenario.getTypeName()},
     {id: "wallsit-stops-on-rise", typename: WallSitScenario.getTypeName()},
     {id: "lunge-left-right-counts", typename: LungeScenario.getTypeName()},
+    {id: "ghost-sync-with-user", typename: GhostSyncScenario.getTypeName()},
   ]
 }
