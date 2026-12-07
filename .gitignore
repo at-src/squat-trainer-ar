@@ -1,0 +1,19 @@
+# BEGIN Lens Studio managed Agents-Docs block
+.mcp.json
+.cursor/mcp.json
+.vscode/mcp.json
+.codex/config.toml
+.claude/settings.local.json
+# END Lens Studio managed Agents-Docs block
+
+# Project
+Cache/
+Workspaces/
+Support/
+*.lock
+.cursor/
+.vscode/
+.kiro/settings/
+.codex/
+PluginsUserPreferences/
+node_modules/
