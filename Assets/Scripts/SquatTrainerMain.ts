@@ -22,6 +22,7 @@ import {
   GHOST_TRIGGER_CM,
   ReplayPoint,
   idealReplay,
+  wallSitDemo,
   lastRepReplay,
   replayDuration,
   replayBottomTime,
@@ -31,6 +32,16 @@ import {
 export type GhostMode = "last" | "ideal"
 
 const GOAL_REPS = 10
+const INTRO_SECONDS = 3
+const IDLE_CUE_S = 5
+// A next rep that starts without the head coming back within this many cm of standing gets a STAND FULLY cue.
+const STAND_FULLY_CM = 2.5
+
+export const INTRO_TEXT: {[k: string]: string} = {
+  squat: "FEET SHOULDER WIDTH, SIT BACK UNTIL YOUR HEAD PASSES THE LINE",
+  wallsit: "BACK ON A WALL, SLIDE DOWN TO THE LINE AND HOLD",
+  lunge: "STEP FORWARD, LOWER YOUR BACK KNEE, PINCH LEFT OR RIGHT FOR THE LEG YOU USE",
+}
 
 export const GRADE_COLORS: {[g: string]: vec4} = {
   PERFECT: NEON.magenta,
@@ -188,6 +199,18 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private simulated = false
   private waitingForPick = false
+  private introActive = false
+  private introStartT = 0
+  private lastCalibProgress = 0
+  private holdStillUntil = 0
+  private cueMax = 0
+  private cueMaxT = 0
+  private cueBottomSeen = false
+  private slowDownUntil = 0
+  private standFullyUntil = 0
+  private depthDropUntil = 0
+  private minSinceRepEnd = 0
+  private lastActivityT = 0
   private countingDown = false
   private countdownStartT = 0
   private setRunning = false
@@ -282,10 +305,14 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.setSetVisible(false)
     this.targetBar.enabled = false
     this.ui.setPicked(this.exercise)
+    this.ui.setPickerVisible(true)
+    this.introActive = false
+    this.lastCalibProgress = 0
+    this.holdStillUntil = 0
     this.ui.setCalibration(0)
     this.placeStartUi()
-    if (waitForPick) this.ui.showPrompt("PICK AN EXERCISE", "PINCH ONE ABOVE TO CALIBRATE AND START")
-    else this.ui.showPrompt("STAND TALL", "HOLD STILL TO CALIBRATE")
+    if (waitForPick) this.ui.showPrompt("PINCH AN EXERCISE TO START", "THEN STAND TALL TO CALIBRATE")
+    else this.ui.showPrompt("STAND TALL, LOOK AT THE LINE", "HOLD STILL FOR 2 SECONDS")
   }
 
   // Ends the set and shows the summary.
@@ -346,6 +373,10 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private processSample(s: HeadSample): void {
     this.lastT = s.t
     if (this.waitingForPick) return
+    if (this.introActive) {
+      this.updateIntro(s.t)
+      return
+    }
     if (this.countingDown) {
       this.updateCountdown(s.t)
       return
@@ -363,7 +394,11 @@ export class SquatTrainerMain extends BaseScriptComponent {
     if (this.tracker.phase === "calibrating") {
       const p = this.tracker.calibrationProgress
       this.ui.setCalibration(p)
-      this.ui.showPrompt("STAND TALL", p > 0 ? "CALIBRATING  " + Math.round(p * 100) + "%" : "HOLD STILL TO CALIBRATE")
+      // A reset of the calibration (progress fell back) means the head moved too much.
+      if (p + 0.05 < this.lastCalibProgress) this.holdStillUntil = s.t + 1.2
+      this.lastCalibProgress = p
+      if (s.t < this.holdStillUntil) this.ui.showPrompt("HOLD STILL", "YOUR HEAD MOVED, CALIBRATION RESTARTED")
+      else this.ui.showPrompt("STAND TALL, LOOK AT THE LINE", p > 0 ? "CALIBRATING  " + Math.round(p * 100) + "%" : "HOLD STILL FOR 2 SECONDS")
       return
     }
     if (!this.setRunning) return
@@ -379,8 +414,65 @@ export class SquatTrainerMain extends BaseScriptComponent {
       this.ui.setGauge(drop, drop >= this.tracker.targetCm || (this.tracker.phase === "inRep" && this.tracker.targetReached))
       this.checkCrossing(drop)
       this.trackDescent(s.t, drop)
+      this.updateCues(s.t, drop)
     }
     if (this.ghost.enabled) this.refreshGhostPose()
+  }
+
+  // Intro card: 3 s with one how-to sentence while the ghost demonstrates a rep, then the countdown.
+  private updateIntro(t: number): void {
+    if (this.ghost.enabled) this.refreshGhostPose()
+    if (t - this.introStartT < INTRO_SECONDS) return
+    this.introActive = false
+    this.replay = []
+    this.ghost.enabled = false
+    this.ui.hidePrompt()
+    this.countingDown = true
+    this.countdownStartT = t
+    this.updateCountdown(t)
+  }
+
+  // Live coaching cue on the workout panel for squats and lunges, from the tracker state.
+  private updateCues(t: number, drop: number): void {
+    if (!this.setRunning || this.exercise === "wallsit") return
+    const target = this.tracker.targetCm
+    const name = this.exercise === "lunge" ? "LUNGE" : "SQUAT"
+    const legPrefix = this.exercise === "lunge" ? (this.lunge.side === "left" ? "LEFT LEG: " : "RIGHT LEG: ") : ""
+    if (drop > this.cueMax + 0.5) {
+      this.cueMax = drop
+      this.cueMaxT = t
+    }
+    const inRep = this.descending || this.tracker.phase === "inRep"
+    if (inRep) {
+      this.lastActivityT = t
+      const rising = drop < this.cueMax - 1.5
+      if (rising && !this.cueBottomSeen) {
+        this.cueBottomSeen = true
+        if (this.cueMaxT - this.descentT < 0.6 && this.cueMax >= GHOST_TRIGGER_CM * 2) this.slowDownUntil = t + 1.5
+      }
+      const stalled = t - this.cueMaxT > 0.35
+      if (this.tracker.leaningNow) this.ui.setGuidance("KEEP YOUR CHEST UP", "none", true)
+      else if (t < this.standFullyUntil) this.ui.setGuidance("STAND FULLY", "up", true)
+      else if (t < this.slowDownUntil) this.ui.setGuidance("SLOW DOWN", "none", true)
+      else if (this.cueMax >= target && (rising || stalled)) this.ui.setGuidance("GOOD, NOW STAND", "up")
+      else if (this.cueMax < target && (rising || stalled)) this.ui.setGuidance("GO LOWER", "down", true)
+      else this.ui.setGuidance(legPrefix + "DOWN TO THE LINE", "down")
+      return
+    }
+    if (t < this.depthDropUntil) this.ui.setGuidance("DEPTH DROPPING, REST?", "none", true)
+    else if (this.exercise === "lunge" && (this.lunge.side === "left" ? this.lunge.left : this.lunge.right) >= 5) this.ui.setGuidance("SWITCH LEGS", "none", true)
+    else if (t - this.lastActivityT > IDLE_CUE_S) this.ui.setGuidance(legPrefix + name + " WHEN READY", "down")
+    else this.ui.setGuidance(legPrefix + name + " TO THE LINE", "none")
+  }
+
+  // Wall-sit cue: lower until at the line, hold, back down if risen.
+  private wallSitCue(t: number): void {
+    const w = this.wallSit
+    if (w.phase === "waiting") {
+      if (t - this.lastActivityT > IDLE_CUE_S) this.ui.setGuidance("SLIDE DOWN WHEN READY", "down")
+      else this.ui.setGuidance("LOWER", "down")
+    } else if (w.phase === "holding") this.ui.setGuidance("HOLD", "none")
+    else if (w.phase === "paused") this.ui.setGuidance("BACK DOWN", "down", true)
   }
 
   // Pulses the line when the head drops through it.
@@ -392,14 +484,17 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private onCalibrated(t: number): void {
     this.placeSetContent()
-    this.ui.hidePrompt()
-    this.countingDown = true
-    this.countdownStartT = t
+    this.ui.setCalibration(1)
+    this.introActive = true
+    this.introStartT = t
+    this.ui.showIntro(this.exercise, INTRO_TEXT[this.exercise], "CALIBRATED  ·  WATCH THE GHOST")
+    this.ghost.enabled = true
+    this.replay = this.exercise === "wallsit" ? wallSitDemo(this.tracker.targetCm) : idealReplay(this.tracker.targetCm)
+    this.replayStartT = t
     this.targetBar.enabled = true
     this.setBarGreen(false)
     this.fx.setLineRest(NEON.cyan)
     this.fx.placeFloorRing(new vec3(this.anchor.x, this.tracker.standingHeightCm - this.ghostEyeHeightCm, this.anchor.z))
-    this.updateCountdown(t)
   }
 
   private updateCountdown(t: number): void {
@@ -426,6 +521,14 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.lastLeadS = 0
     this.prevDrop = 0
     this.ui.setTimer(formatRaceTime(0))
+    this.lastActivityT = t
+    this.minSinceRepEnd = 0
+    this.standFullyUntil = 0
+    this.slowDownUntil = 0
+    this.depthDropUntil = 0
+    const nm = this.exercise === "lunge" ? "LUNGE" : "SQUAT"
+    if (this.exercise === "wallsit") this.ui.setGuidance("LOWER", "down")
+    else this.ui.setGuidance((this.exercise === "lunge" ? (this.lunge.side === "left" ? "LEFT LEG: " : "RIGHT LEG: ") : "") + nm + " TO THE LINE", "down")
     this.ui.setStreak(0, false)
     this.ui.setGauge(0, false)
     if (this.exercise === "wallsit") {
@@ -447,6 +550,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const before = this.wallSit.phase
     const ended = this.wallSit.update(s.t, drop, this.tracker.targetCm)
     const w = this.wallSit
+    if (drop > GHOST_TRIGGER_CM) this.lastActivityT = s.t
+    this.wallSitCue(s.t)
     this.ui.setGauge(drop, w.phase === "holding")
     this.checkCrossing(drop)
     this.setBarGreen(w.phase === "holding")
@@ -498,6 +603,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
     else this.ui.setStatus("GOOD DEPTH", false)
     // Time from this rep's descent trigger to its start, so the next last-rep replay is aligned to the trigger too.
     if (this.descending) this.lastLeadS = Math.max(0, this.lastT - rep.durationS - this.descentT)
+    this.lastActivityT = this.lastT
+    this.minSinceRepEnd = 99
+    if (this.tracker.analysis().droppedAtRep !== null) this.depthDropUntil = this.lastT + 3
   }
 
   // Ends the running set: stops the timer, scores it, stores bests and shows the summary panel.
@@ -698,9 +806,14 @@ export class SquatTrainerMain extends BaseScriptComponent {
   // trigger while standing ends it. Records when the user's rep was deepest so the next last-rep replay matches it.
   private trackDescent(t: number, drop: number): void {
     if (!this.descending) {
+      this.minSinceRepEnd = Math.min(this.minSinceRepEnd, drop)
       if (drop >= GHOST_TRIGGER_CM && (this.tracker.phase === "standing" || this.tracker.phase === "inRep")) {
         this.descending = true
         this.descentT = t
+        this.cueMax = drop
+        this.cueMaxT = t
+        this.cueBottomSeen = false
+        if (this.tracker.reps.length > 0 && this.minSinceRepEnd > STAND_FULLY_CM) this.standFullyUntil = t + 2
         this.startGhostReplay(t)
       }
       return

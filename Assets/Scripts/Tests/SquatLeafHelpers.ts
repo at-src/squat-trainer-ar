@@ -24,7 +24,8 @@ export class SquatSim {
     this.main.startSet()
     this.hold(2.3)
     if (this.main.tracker.phase !== "standing") throw new Error("Calibration did not finish, phase " + this.main.tracker.phase)
-    this.hold(3.3)
+    // Intro card (3 s) and 3-2-1-GO countdown.
+    for (let i = 0; i < 200 && !this.main.isSetRunning; i++) this.hold(this.step)
     if (this.main.isCountingDown || !this.main.isSetRunning) throw new Error("Countdown did not finish")
   }
 

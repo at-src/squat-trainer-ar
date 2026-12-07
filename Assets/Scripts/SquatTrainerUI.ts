@@ -29,6 +29,7 @@ import {
 import {ExerciseKind, LungeSide} from "./WorkoutLogic"
 
 const GOAL_REPS = 10
+const CALIB_SEGMENTS = 24
 const RING_SEGMENTS = 40
 // Workout panel layout (cm, panel coordinates: x along the arc, y up, origin at the panel center).
 const PANEL_W = 60
@@ -128,6 +129,16 @@ export class SquatTrainerUI extends BaseScriptComponent {
   // Start panel
   private promptText: Text
   private calibText: Text
+  private headerText: Text
+  private introTitle: Text
+  private calibRing: NeonMesh
+  private calibSegs: Range[] = []
+  private calibRingRoot: SceneObject
+  private guidanceText: Text
+  private hintArrow: SceneObject
+  private hintMesh: NeonMesh
+  private hintKind: string = ""
+  private hintT = 0
   private calibMesh: NeonMesh
   private calibFill: Range
   private calibFillObj: SceneObject
@@ -267,11 +278,47 @@ export class SquatTrainerUI extends BaseScriptComponent {
   }
   setCalibration(progress: number): void {
     const k = clamp01(progress)
+    if (this.calibRing) {
+      const lit = Math.round(k * CALIB_SEGMENTS)
+      for (let i = 0; i < CALIB_SEGMENTS; i++) this.calibRing.setRangeColor(this.calibSegs[i], i < lit ? (k >= 1 ? NEON.lime : mix(NEON.cyan, NEON.magenta, i / CALIB_SEGMENTS)) : NEON.clear)
+      this.calibRing.commit()
+    }
     this.calibFillObj.getTransform().setLocalScale(new vec3(Math.max(0.001, k), 1, 1))
   }
   setPicked(kind: ExerciseKind): void {
     this.exercise = kind
     for (const k in this.pickButtons) this.pickButtons[k].setSelected(k === kind)
+  }
+
+  // Start panel modes: picker (buttons shown) or intro card (exercise title and one how-to sentence).
+  setPickerVisible(visible: boolean): void {
+    for (const k in this.pickButtons) this.pickButtons[k].root.enabled = visible
+    this.headerText.getSceneObject().enabled = visible
+    this.introTitle.getSceneObject().enabled = !visible
+    this.calibRingRoot.enabled = visible
+  }
+
+  showIntro(kind: ExerciseKind, sentence: string, sub: string): void {
+    this.startAnim.show()
+    this.setPickerVisible(false)
+    this.introTitle.text = "HOW TO " + EXERCISE_NAMES[kind]
+    this.promptText.text = sentence
+    this.calibText.text = sub
+  }
+
+  // Guidance line on the workout panel: one short instruction, with an optional bobbing arrow on the depth rail.
+  setGuidance(text: string, arrow: "down" | "up" | "none", warn: boolean = false): void {
+    if (this.guidanceText.text !== text) this.guidanceText.text = text
+    this.guidanceText.textFill.color = warn ? NEON.amber : NEON.lime
+    if (arrow !== this.hintKind) {
+      this.hintKind = arrow
+      this.hintArrow.enabled = arrow !== "none"
+      this.hintArrow.getTransform().setLocalRotation(arrow === "up" ? quat.angleAxis(Math.PI, vec3.forward()) : quat.quatIdentity())
+    }
+  }
+
+  get guidance(): string {
+    return this.guidanceText.text
   }
 
   // ---- Countdown ----
@@ -500,6 +547,11 @@ export class SquatTrainerUI extends BaseScriptComponent {
     const k = 1 - Math.exp(-dt * 6)
     this.trailY += (this.markerY - this.trailY) * k
     this.workoutPanel.place(this.gaugeMarker, GAUGE_X, this.markerY, 0.7)
+    if (this.hintArrow.enabled) {
+      this.hintT += dt
+      const bob = Math.sin(this.hintT * 6) * 0.8 * (this.hintKind === "up" ? -1 : 1)
+      this.workoutPanel.place(this.hintArrow.getParent(), GAUGE_X + 3.4, this.markerY - bob, 0.6)
+    }
     const len = this.trailY - this.markerY
     const t = this.gaugeTrail.getTransform()
     this.workoutPanel.place(this.gaugeTrail, GAUGE_X, this.markerY, 0.6)
@@ -555,6 +607,10 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.startAnim = new PanelAnimator(p.root, p.body)
     const header = this.label(p.body, "PickerHeader", "CHOOSE YOUR EXERCISE", 1.5, scaled(NEON.white, 0.8), 40)
     p.place(header.getSceneObject(), 0, 10.5)
+    this.headerText = header
+    this.introTitle = makeText(p.body, "IntroTitle", "", {emCm: 3.4, color: NEON.cyan, spacing: 0.2, widthCm: 50})
+    p.place(this.introTitle.getSceneObject(), 0, 7.5)
+    this.introTitle.getSceneObject().enabled = false
     const kinds: ExerciseKind[] = ["squat", "wallsit", "lunge"]
     const names = ["PickSquatButton", "PickWallSitButton", "PickLungeButton"]
     for (let i = 0; i < 3; i++) {
@@ -563,12 +619,13 @@ export class SquatTrainerUI extends BaseScriptComponent {
       p.place(b.root, (i - 1) * 18, 4.5, 0.5)
       this.pickButtons[kind] = b
     }
-    this.promptText = makeText(p.body, "PromptText", "STAND TALL", {emCm: 3.2, color: NEON.white, spacing: 0.1, widthCm: 50})
+    this.promptText = makeText(p.body, "PromptText", "STAND TALL", {emCm: 2.4, color: NEON.white, spacing: 0.08, widthCm: 54})
     p.place(this.promptText.getSceneObject(), 0, -3.5)
     // Calibration progress: dim track with a cyan-to-magenta fill growing from the left.
     const track = new NeonMesh()
     appendGlowBand(track, 40, 0.5, 0.6, scaled(NEON.white, 0.25))
-    p.place(addMesh(p.body, "CalibTrack", track, this.glow), 0, -8.5, 0.5)
+    const trackObj = addMesh(p.body, "CalibTrack", track, this.glow)
+    p.place(trackObj, 0, -8.5, 0.5)
     const fillRoot = global.scene.createSceneObject("CalibFill")
     fillRoot.setParent(p.body)
     p.place(fillRoot, -20, -8.5, 0.55)
@@ -579,6 +636,20 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.calibFillObj = fillRoot
     const fill = addMesh(fillRoot, "CalibFillMesh", this.calibMesh, this.glow)
     fill.getTransform().setLocalPosition(new vec3(0, 0, 0))
+    // The bar is replaced by a 2 s fill ring; the bar objects stay hidden.
+    trackObj.enabled = false
+    fillRoot.enabled = false
+    const ringRoot = global.scene.createSceneObject("CalibRing")
+    ringRoot.setParent(p.body)
+    p.place(ringRoot, 0, -8.8, 0.5)
+    this.calibRing = new NeonMesh()
+    appendRing(this.calibRing, 0, 0, 2.2, 2.9, scaled(NEON.white, 0.12), scaled(NEON.white, 0.12), 48)
+    const sw = (Math.PI * 2) / CALIB_SEGMENTS
+    for (let i = 0; i < CALIB_SEGMENTS; i++) {
+      this.calibSegs.push(appendRing(this.calibRing, 0, 0, 2.0, 3.1, NEON.clear, NEON.clear, 2, Math.PI / 2 - (i + 1) * sw + 0.02, sw - 0.04))
+    }
+    addMesh(ringRoot, "CalibRingMesh", this.calibRing, this.glow)
+    this.calibRingRoot = ringRoot
     this.setCalibration(0)
     this.calibText = this.label(p.body, "CalibText", "", 1.5, NEON.cyan, 44)
     p.place(this.calibText.getSceneObject(), 0, -12)
@@ -685,10 +756,21 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.deltaText = makeText(b, "BestDeltaText", "", {emCm: 2.3, color: NEON.lime, spacing: 0.06, widthCm: 28})
     p.place(this.deltaText.getSceneObject(), RIGHT_X, -3.8)
     this.deltaText.getSceneObject().enabled = false
-    this.lastDepthText = this.label(b, "LastDepthText", "SQUAT TO THE LINE", 1.6, NEON.white, 30)
-    p.place(this.lastDepthText.getSceneObject(), RIGHT_X, -9.3)
-    this.statusText = this.label(b, "StatusText", "", 1.6, NEON.cyan, 30)
-    p.place(this.statusText.getSceneObject(), RIGHT_X, -13.6)
+    this.lastDepthText = this.label(b, "LastDepthText", "SQUAT TO THE LINE", 1.3, scaled(NEON.white, 0.85), 30)
+    p.place(this.lastDepthText.getSceneObject(), RIGHT_X, -7.6)
+    this.statusText = this.label(b, "StatusText", "", 1.2, NEON.cyan, 30)
+    p.place(this.statusText.getSceneObject(), RIGHT_X, -16.3)
+    // Guidance: the one instruction that matters right now, large.
+    this.guidanceText = makeText(b, "GuidanceText", "", {emCm: 2.1, color: NEON.lime, spacing: 0.06, widthCm: 30})
+    p.place(this.guidanceText.getSceneObject(), RIGHT_X, -12)
+    // Hint arrow: a chevron beside the depth rail, pointing down or up and bobbing.
+    const hintRoot = global.scene.createSceneObject("HintArrowRoot")
+    hintRoot.setParent(b)
+    p.place(hintRoot, GAUGE_X + 3.6, 0, 0.6)
+    this.hintMesh = new NeonMesh()
+    this.hintMesh.add([-1.6, 1.4, 0, 0, 0, 1, 0.65, 1, 0, 1, 0, -0.2, 0, 0, 0, 1, 0.65, 1, 0, 1, 1.6, 1.4, 0, 0, 0, 1, 0.65, 1, 0, 1, -1.6, 0.6, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1.0, 0, 0, 0, 1, 0, 0, 0, 0, 1.6, 0.6, 0, 0, 0, 1, 0, 0, 0, 0], [0, 4, 1, 0, 3, 4, 1, 4, 5, 1, 5, 2])
+    this.hintArrow = addMesh(hintRoot, "HintArrow", this.hintMesh, this.glow)
+    this.hintArrow.enabled = false
   }
 
   private buildGrade(): void {

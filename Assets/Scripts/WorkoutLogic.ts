@@ -293,3 +293,10 @@ export function sampleReplay(pts: ReplayPoint[], t: number): number {
   }
   return pts[pts.length - 1].dropCm
 }
+// Intro demo for the wall sit: slide down to the target over 1.2 s and hold.
+export function wallSitDemo(targetCm: number): ReplayPoint[] {
+  const pts: ReplayPoint[] = []
+  for (let i = 0; i <= 12; i++) pts.push({t: 0.1 * i, dropCm: targetCm * ease(i / 12)})
+  pts.push({t: 3.2, dropCm: targetCm})
+  return pts
+}
