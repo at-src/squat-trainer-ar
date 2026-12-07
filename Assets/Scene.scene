@@ -6,6 +6,8 @@
     - !<own> f5d74682-203a-4970-81ea-9fa7b88c96bb
     - !<own> 7c4459a6-b7c8-4a9b-9740-c5819ed83ad1
     - !<own> 12562bd6-eae4-43f4-ac4f-e9cd030772db
+    - !<own> 7852b8cf-2804-4156-8024-8f6ddf375139
+    - !<own> 9c3fb910-c8ee-4820-a047-43f5e7bbf9ca
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -528,6 +530,22 @@
     []
   Components:
     []
+- !<ScriptComponent/1cea4197-43ba-44e0-a28b-94fe109c9c79>
+  PrefabRemaps:
+    []
+  Name: MessagingBridge
+  Enabled: true
+  ScriptAsset: !<reference> 9aa407db-2872-4afc-a162-cf7faf2a0f29
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<RenderMeshVisual/1f969daa-5809-4500-b314-98d91ccba131>
   PrefabRemaps:
     []
@@ -1183,6 +1201,22 @@
     - !<own> 80574bd1-697b-4bb5-b9ce-13b340146d82
   Components:
     - !<own> ccf4d3bc-d3c2-4580-b9c5-62f164ef7eef
+- !<ScriptComponent/6538cfa7-7429-477b-a0f5-1c898d715ae6>
+  PrefabRemaps:
+    []
+  Name: LeafIndex
+  Enabled: true
+  ScriptAsset: !<reference> a191adf4-dad8-4901-95f6-955336f1b8e0
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/6a7a67db-5675-49bb-8f31-ba0588e3cffc>
   PrefabRemaps:
     []
@@ -1348,6 +1382,21 @@
     []
   Components:
     - !<own> c8e031d3-a8a1-468a-a419-427f8556de4c
+- !<SceneObject/7852b8cf-2804-4156-8024-8f6ddf375139>
+  PrefabRemaps:
+    []
+  Name: LeafIndex
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 6538cfa7-7429-477b-a0f5-1c898d715ae6
 - !<SceneObject/7aa85bd8-d423-42cd-b190-473711e94929>
   PrefabRemaps:
     []
@@ -1681,6 +1730,21 @@
     - !<own> 0cffb60e-73f6-43c5-bb4f-286d39e0f1f6
   Components:
     []
+- !<SceneObject/9c3fb910-c8ee-4820-a047-43f5e7bbf9ca>
+  PrefabRemaps:
+    []
+  Name: LEAF Plugin Bridge
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 1cea4197-43ba-44e0-a28b-94fe109c9c79
 - !<ScriptComponent/9ca8bf6a-28e9-4f4c-ac5d-5d4f9a41debd>
   PrefabRemaps:
     []
@@ -2712,6 +2776,8 @@
     barColor: true
     barReachedColor: true
     ghostColor: true
+    minTargetCm: true
+    maxTargetCm: true
     confirmSeconds: true
   ScriptTypesDefault:
     {}
@@ -2732,6 +2798,8 @@
       barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
       barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
       ghostColor: !<Vec4> {x: 0.350000, y: 0.450000, z: 0.600000, w: 0.500000}
+      minTargetCm: !<float> 10.000000
+      maxTargetCm: !<float> 80.000000
       confirmSeconds: 1.500000
   ScriptTypes:
     "":
