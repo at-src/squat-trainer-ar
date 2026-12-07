@@ -28,6 +28,7 @@
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
+    autoEndSeconds: false
     barDistanceCm: false
     barThicknessCm: false
     barWidthCm: false
@@ -88,6 +89,7 @@
       ghostFacesLeft: true
       minTargetCm: !<float> 10.000000
       maxTargetCm: !<float> 80.000000
+      autoEndSeconds: !<float> 8.000000
       lungeTargetCm: !<float> 30.000000
   ScriptTypes:
     -
@@ -125,5 +127,6 @@
     - '// @input bool ghostFacesLeft = true {"hint":"Turn the side-on ghost to face toward the line (left) instead of away"}'
     - '// @input float minTargetCm = 10 {"hint":"Smallest target depth the line can be dragged to", "widget":"slider", "min":5, "max":40, "step":1}'
     - '// @input float maxTargetCm = 80 {"hint":"Largest target depth the line can be dragged to", "widget":"slider", "min":40, "max":120, "step":1}'
+    - '// @input float autoEndSeconds = 8 {"hint":"Seconds standing still after a rep before the set ends by itself (lunges use at least 20 s)", "widget":"slider", "min":3, "max":120, "step":1}'
     - '// @input float lungeTargetCm = 30 {"hint":"Default lunge target depth (head drop)", "widget":"slider", "min":10, "max":60, "step":1}'
     - '// @ui {"widget":"group_end"}'

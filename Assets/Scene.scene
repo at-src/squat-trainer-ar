@@ -2787,6 +2787,7 @@
     ghostFacesLeft: true
     minTargetCm: true
     maxTargetCm: true
+    autoEndSeconds: true
     lungeTargetCm: true
   ScriptTypesDefault:
     {}
@@ -2817,6 +2818,7 @@
       ghostFacesLeft: true
       minTargetCm: !<float> 10.000000
       maxTargetCm: !<float> 80.000000
+      autoEndSeconds: !<float> 8.000000
       lungeTargetCm: !<float> 30.000000
   ScriptTypes:
     "":
