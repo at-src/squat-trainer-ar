@@ -8,6 +8,7 @@ import {AutoEndSetScenario} from "./AutoEndSetScenario"
 import {GhostReplayScenario} from "./GhostReplayScenario"
 import {LeanScenario} from "./LeanScenario"
 import {GhostButtonReachScenario} from "./GhostButtonReachScenario"
+import {GhostInViewScenario} from "./GhostInViewScenario"
 
 // Registers the squat trainer LEAF scenarios.
 @component
@@ -22,5 +23,6 @@ export class LeafIndex extends BaseScriptComponent {
     {id: "c6-lean-forward-40cm", typename: LeanScenario.getTypeName()},
     {id: "extra-auto-end-set-8s", typename: AutoEndSetScenario.getTypeName()},
     {id: "extra-ik-ghost-button-reach", typename: GhostButtonReachScenario.getTypeName()},
+    {id: "ghost-in-camera-view", typename: GhostInViewScenario.getTypeName()},
   ]
 }

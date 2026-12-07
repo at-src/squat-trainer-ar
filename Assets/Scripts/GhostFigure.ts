@@ -1,4 +1,4 @@
-// Human silhouette built with MeshBuilder as one skinned mesh (one draw call).
+// Human silhouette built with MeshBuilder as one skinned mesh (one draw call per visible tint).
 // Each body segment is a capsule bound rigidly to its own bone. Bones are flat children
 // of the figure root and are posed in the figure's side plane (local XY): +X is the way
 // the figure faces, +Y is up, Z separates the left and right limbs.
@@ -60,27 +60,24 @@ export class GhostFigure {
   readonly root: SceneObject
   readonly pose: GhostPoseInfo = {hipY: STANDING_HIP_Y, kneeAngleDeg: 0, torsoLeanDeg: 0}
 
-  private builder: MeshBuilder
   private bones: Transform[] = []
   private boneIndex: {[name: string]: number} = {}
   private vertexEdge: number[] = []
   private vertexData: number[] = []
+  private indices: number[] = []
   private readonly stride = 14
-  private material: Material
-  private tint = new vec4(0, 0, 0, 0)
+  private tints: vec4[] = []
+  private visuals: SceneObject[] = []
 
   // Max lean of the torso at full depth, and the depth at which it is reached.
   maxLeanDeg = 35
   fullDepthCm = 50
 
-  constructor(parent: SceneObject, material: Material, tint: vec4) {
+  // Builds one skinned mesh per tint, all driven by the same bones; only the active tint is drawn.
+  constructor(parent: SceneObject, material: Material, tints: vec4[]) {
     this.root = global.scene.createSceneObject("GhostFigure")
     this.root.setParent(parent)
     const skin = this.root.createComponent("Component.Skin") as Skin
-    const meshObj = global.scene.createSceneObject("GhostMesh")
-    meshObj.setParent(this.root)
-    const rmv = meshObj.createComponent("Component.RenderMeshVisual") as RenderMeshVisual
-    rmv.setSkin(skin)
 
     skin.clearBones()
     const names: string[] = []
@@ -94,43 +91,42 @@ export class GhostFigure {
       names.push(bone.name)
       inverse.push(mat4.identity())
     }
-
-    this.builder = new MeshBuilder([
-      {name: "position", components: 3},
-      {name: "normal", components: 3, normalized: true},
-      {name: "color", components: 4},
-      {name: "boneData", components: 4},
-    ])
-    this.builder.topology = MeshTopology.Triangles
-    this.builder.indexType = MeshIndexType.UInt16
     for (let i = 0; i < SEGMENTS.length; i++) this.appendCapsule(SEGMENTS[i], i)
-    this.writeColors(tint)
-    this.tint = tint
-    this.builder.appendVerticesInterleaved(this.vertexData)
-    this.builder.setBones(names, inverse)
-    this.builder.updateMesh()
-    rmv.mesh = this.builder.getMesh()
 
-    this.material = material.clone()
-    this.material.mainPass.blendMode = BlendMode.Add
-    this.material.mainPass.depthWrite = false
-    this.material.mainPass.twoSided = false
-    rmv.mainMaterial = this.material
+    const mat = material.clone()
+    mat.mainPass.blendMode = BlendMode.Add
+    mat.mainPass.depthWrite = false
+    mat.mainPass.twoSided = false
+    for (let t = 0; t < tints.length; t++) {
+      this.writeColors(tints[t])
+      const builder = new MeshBuilder([
+        {name: "position", components: 3},
+        {name: "normal", components: 3, normalized: true},
+        {name: "color", components: 4},
+        {name: "boneData", components: 4},
+      ])
+      builder.topology = MeshTopology.Triangles
+      builder.indexType = MeshIndexType.UInt16
+      builder.appendVerticesInterleaved(this.vertexData)
+      builder.appendIndices(this.indices)
+      builder.setBones(names, inverse)
+      builder.updateMesh()
+      const meshObj = global.scene.createSceneObject("GhostMesh" + t)
+      meshObj.setParent(this.root)
+      const rmv = meshObj.createComponent("Component.RenderMeshVisual") as RenderMeshVisual
+      rmv.setSkin(skin)
+      rmv.mesh = builder.getMesh()
+      rmv.mainMaterial = mat
+      meshObj.enabled = t === 0
+      this.tints.push(tints[t])
+      this.visuals.push(meshObj)
+    }
     this.setDepth(0)
   }
 
-  // Switches the figure tint by rewriting vertex colors (only when the tint changes).
+  // Shows the mesh whose tint matches; the others are hidden.
   setTint(tint: vec4): void {
-    if (tint.equal(this.tint)) return
-    this.tint = tint
-    this.writeColors(tint)
-    const one: number[] = new Array(this.stride)
-    for (let v = 0; v < this.vertexEdge.length; v++) {
-      const o = v * this.stride
-      for (let c = 0; c < this.stride; c++) one[c] = this.vertexData[o + c]
-      this.builder.setVertexInterleaved(v, one)
-    }
-    this.builder.updateMesh()
+    for (let t = 0; t < this.tints.length; t++) this.visuals[t].enabled = this.tints[t].equal(tint)
   }
 
   // Dim body color with a brighter rim where the surface turns away from the viewer.
@@ -145,7 +141,6 @@ export class GhostFigure {
       this.vertexData[o + 9] = tint.w * k
     }
   }
-
   // Poses the figure for a hip drop in cm: feet planted, 2-link leg IK, torso lean, arms forward.
   setDepth(dropCm: number): void {
     const d = Math.max(0, Math.min(dropCm, BODY.thigh + BODY.shin - 6))
@@ -273,6 +268,6 @@ export class GhostFigure {
         idx.push(a, b, a + 1, a + 1, b, b + 1)
       }
     }
-    this.builder.appendIndices(idx)
+    for (const i of idx) this.indices.push(i)
   }
 }

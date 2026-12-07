@@ -450,7 +450,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   // Builds the side-on human ghost under the ghost root; its feet sit at the root origin.
   private buildGhost(): void {
-    this.figure = new GhostFigure(this.ghost, this.ghostMaterial, this.ghostLastColor)
+    this.figure = new GhostFigure(this.ghost, this.ghostMaterial, [this.ghostLastColor, this.ghostIdealColor])
     const ft = this.figure.root.getTransform()
     const s = this.ghostHeightCm / 175
     ft.setLocalScale(new vec3(s, s, s))
