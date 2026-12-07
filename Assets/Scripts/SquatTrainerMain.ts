@@ -180,6 +180,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   lastSummary: SummaryData | null = null
 
   private simulated = false
+  private waitingForPick = false
   private countingDown = false
   private countdownStartT = 0
   private setRunning = false
@@ -241,6 +242,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
   selectExercise(kind: ExerciseKind): void {
     this.targets[this.exercise] = this.tracker.targetCm
     this.exercise = kind
+    // Lunges need longer pauses to switch sides, so they get a longer idle window before the set auto-ends.
+    this.tracker.config.autoEndSeconds = kind === "lunge" ? 20 : 8
     this.tracker.setTarget(this.targets[kind])
     this.ui.setTarget(this.tracker.targetCm, false)
     this.startSet()
@@ -253,7 +256,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
   }
 
   // Starts a new set: shows the start panel with the picker and runs calibration.
-  startSet(): void {
+  // With waitForPick, calibration waits until an exercise is pinched on the picker.
+  startSet(waitForPick: boolean = false): void {
+    this.waitingForPick = waitForPick
     this.tracker.startCalibration()
     this.countingDown = false
     this.setRunning = false
@@ -271,7 +276,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.ui.setPicked(this.exercise)
     this.ui.setCalibration(0)
     this.placeStartUi()
-    this.ui.showPrompt("STAND TALL", "HOLD STILL TO CALIBRATE")
+    if (waitForPick) this.ui.showPrompt("PICK AN EXERCISE", "PINCH ONE ABOVE TO CALIBRATE AND START")
+    else this.ui.showPrompt("STAND TALL", "HOLD STILL TO CALIBRATE")
   }
 
   // Ends the set and shows the summary.
@@ -310,12 +316,13 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private onStart(): void {
     this.ui.onStart.add(() => this.startSet())
+    this.ui.onNewSet.add(() => this.startSet(true))
     this.ui.onGhostToggle.add(() => this.toggleGhost())
     this.ui.onEndSet.add(() => this.endSet())
     this.ui.onPick.add((k) => this.selectExercise(k))
     this.ui.onLungeSide.add((s) => this.setLungeSide(s))
     this.ui.setTarget(this.tracker.targetCm, false)
-    this.startSet()
+    this.startSet(true)
   }
 
   private onUpdate(): void {
@@ -330,6 +337,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private processSample(s: HeadSample): void {
     this.lastT = s.t
+    if (this.waitingForPick) return
     if (this.countingDown) {
       this.updateCountdown(s.t)
       return
@@ -603,8 +611,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const head = this.tracker.standingHeightCm
     // The panel stays at a fixed height relative to the standing head so it remains in view
     // both standing and at the bottom of a squat; the line, its label and the ghost follow the target depth.
-    // The panel is curved around the user, so its center is pushed back by the curve depth at the edge.
-    this.ui.placeHud(this.at(c, this.hudOffsetXCm, head + this.hudOffsetYCm), this.faceUser)
+    // For shallow targets (lunges) the panel moves up so its bottom edge stays 4 cm above the line.
+    const panelY = Math.min(head + this.hudOffsetYCm + 12, Math.max(head + this.hudOffsetYCm, barY + 4 + this.ui.workoutGlass.height / 2))
+    this.ui.placeHud(this.at(c, this.hudOffsetXCm, panelY), this.faceUser)
     this.ui.placeTargetTag(this.at(c, -this.barWidthCm / 2 - 1.5, barY), this.faceUser)
     this.ui.placeGrade(this.at(c, 0, barY + 2).add(this.forward.uniformScale(-3)), this.faceUser)
     const gt = this.ghost.getTransform()

@@ -193,6 +193,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
   private newSetButton: NeonButton
 
   private _onStart = new Event<void>()
+  private _onNewSet = new Event<void>()
   private _onGhostToggle = new Event<void>()
   private _onEndSet = new Event<void>()
   private _onPick = new Event<ExerciseKind>()
@@ -200,6 +201,10 @@ export class SquatTrainerUI extends BaseScriptComponent {
 
   get onStart(): PublicApi<void> {
     return this._onStart.publicApi()
+  }
+  // NEW SET on the summary: back to the start panel to pick the next exercise.
+  get onNewSet(): PublicApi<void> {
+    return this._onNewSet.publicApi()
   }
   get onGhostToggle(): PublicApi<void> {
     return this._onGhostToggle.publicApi()
@@ -707,7 +712,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
     const b = p.body
     this.summaryTitleText = this.label(b, "SummaryTitleText", "SET COMPLETE", 1.6, scaled(NEON.white, 0.85), 40)
     p.place(this.summaryTitleText.getSceneObject(), -10, 19.5)
-    this.newSetButton = this.button(b, "NewSetButton", "NEW SET", 14, 5, NEON.lime, () => this._onStart.invoke())
+    this.newSetButton = this.button(b, "NewSetButton", "NEW SET", 14, 5, NEON.lime, () => this._onNewSet.invoke())
     p.place(this.newSetButton.root, 26, 19, 0.5)
     // Big set grade on the left.
     this.summaryGradeText = makeText(b, "SummaryGradeText", "-", {emCm: 10, color: NEON.cyan, widthCm: 14})
@@ -739,7 +744,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
     // Chart: title, depth-drop summary and bars.
     this.chartTitleText = this.label(b, "ChartTitleText", "", 1.2, scaled(NEON.white, 0.7), 60)
     p.place(this.chartTitleText.getSceneObject(), 0, -1.6)
-    this.chartSummaryText = this.label(b, "ChartSummaryText", "", 1.5, NEON.lime, 66)
+    this.chartSummaryText = this.label(b, "ChartSummaryText", "", 1.2, NEON.lime, 66)
     p.place(this.chartSummaryText.getSceneObject(), 0, -4.6)
     this.chartBarsRoot = global.scene.createSceneObject("ChartBars")
     this.chartBarsRoot.setParent(b)
@@ -756,10 +761,14 @@ export class SquatTrainerUI extends BaseScriptComponent {
     const slot = width / n
     const barW = Math.min(3.4, slot * 0.55)
     const baseY = -19.5
+    // Bars and the target line share one scale that keeps the tallest bar below the summary text.
+    let maxDepth = targetCm
+    for (const r of reps) maxDepth = Math.max(maxDepth, r.depthCm)
+    const scale = Math.min(this.chartScale, 10.5 / Math.max(1, maxDepth))
     const labelEm = n > 10 ? 1.1 : 1.3
     for (let i = 0; i < reps.length; i++) {
       const r = reps[i]
-      const h = Math.max(0.5, r.depthCm * this.chartScale)
+      const h = Math.max(0.5, r.depthCm * scale)
       const x = -width / 2 + slot * (i + 0.5)
       const c = r.dropped || r.shallow ? NEON.amber : mix(NEON.cyan, NEON.magenta, reps.length > 1 ? i / (reps.length - 1) : 0)
       const m = new NeonMesh()
@@ -775,6 +784,6 @@ export class SquatTrainerUI extends BaseScriptComponent {
     const line = new NeonMesh()
     appendGlowBand(line, width + 2, 0.2, 0.5, scaled(NEON.cyan, 0.9))
     const lineObj = addMesh(this.chartBarsRoot, "ChartTargetLine", line, this.glow)
-    lineObj.getTransform().setLocalPosition(new vec3(0, baseY + targetCm * this.chartScale, 0.8))
+    lineObj.getTransform().setLocalPosition(new vec3(0, baseY + targetCm * scale, 0.8))
   }
 }
