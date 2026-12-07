@@ -1,5 +1,4 @@
 import {Interactable} from "SpectaclesInteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
-import {InteractableManipulation} from "SpectaclesInteractionKit.lspkg/Components/Interaction/InteractableManipulation/InteractableManipulation"
 import {RepTracker, RepRecord, HeadSample, TracePoint, describeSet, idealRepTrace, sampleTrace, traceDuration} from "./RepTracker"
 import {SquatTrainerUI, ChartRep} from "./SquatTrainerUI"
 import {buildBox, buildSphere, addMeshObject} from "./MeshShapes"
@@ -86,6 +85,16 @@ export class SquatTrainerMain extends BaseScriptComponent {
   ghostColor: vec4 = new vec4(0.35, 0.45, 0.6, 0.5)
 
   @input
+  @hint("Smallest target depth the bar can be dragged to")
+  @widget(new SliderWidget(5, 40, 1))
+  minTargetCm: number = 10
+
+  @input
+  @hint("Largest target depth the bar can be dragged to")
+  @widget(new SliderWidget(40, 120, 1))
+  maxTargetCm: number = 80
+
+  @input
   @hint("Seconds the calibration confirmation stays visible")
   @widget(new SliderWidget(0.5, 5, 0.1))
   confirmSeconds: number = 1.5
@@ -99,7 +108,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private simulated = false
   private barMaterial: Material
-  private manipulation: InteractableManipulation
+  private barInteractable: Interactable
+  private dragStartPointY = 0
+  private dragStartBarY = 0
   private anchor = vec3.zero()
   private forward = new vec3(0, 0, -1)
   private right = new vec3(1, 0, 0)
@@ -178,7 +189,6 @@ export class SquatTrainerMain extends BaseScriptComponent {
       this.processSample({t: getTime(), x: p.x, y: p.y, z: p.z})
     }
     if (this.tracker.phase === "calibrating") this.placeStartUi()
-    this.updateDrag()
     this.updateGhost(getDeltaTime())
     if (this.confirmUntil >= 0 && getTime() >= this.confirmUntil) {
       this.confirmUntil = -1
@@ -233,7 +243,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const standing = this.tracker.standingHeightCm
     const pos = this.anchor.add(this.forward.uniformScale(this.chartDistanceCm)).add(new vec3(0, standing - this.chartBelowHeadCm - this.anchor.y, 0))
     this.ui.placeChart(pos, this.faceUser)
-    this.ui.showChart(chart, this.tracker.targetCm, describeSet(reps, analysis))
+    this.ui.showChart(chart, this.tracker.targetCm, describeSet(reps, analysis), analysis.droppedAtRep !== null)
   }
 
   // Captures the start pose from the head and places the prompt in front of it.
@@ -276,17 +286,29 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.ui.placeButtons(new vec3(c.x, barY - 8, c.z), this.faceUser)
   }
 
-  // Reads the dragged bar height and converts it to a target depth.
-  private updateDrag(): void {
-    if (!this.manipulation) return
-    const dragging = this.manipulation.isManipulating()
-    if (!dragging && !this.draggingBar) return
-    const barY = this.targetBar.getTransform().getWorldPosition().y
-    const target = Math.max(1, Math.round(this.tracker.standingHeightCm - barY))
+  // Moves the bar to follow the pointer height on the bar's plane and converts it to a target depth.
+  private onBarDrag(point: vec3 | null, phase: "start" | "update" | "end"): void {
+    if (phase === "end") {
+      this.draggingBar = false
+      this.ui.setTarget(this.tracker.targetCm, false)
+      this.layoutAroundBar()
+      return
+    }
+    if (point === null) return
+    const bt = this.targetBar.getTransform()
+    if (phase === "start") {
+      this.dragStartPointY = point.y
+      this.dragStartBarY = bt.getWorldPosition().y
+      this.draggingBar = true
+    }
+    const standing = this.tracker.standingHeightCm
+    const wantedY = this.dragStartBarY + (point.y - this.dragStartPointY)
+    const target = Math.round(Math.min(this.maxTargetCm, Math.max(this.minTargetCm, standing - wantedY)))
     this.tracker.setTarget(target)
-    this.ui.setTarget(target, dragging)
-    this.placeHudAndButtons(barY)
-    this.draggingBar = dragging
+    const p = bt.getWorldPosition()
+    bt.setWorldPosition(new vec3(p.x, standing - target, p.z))
+    this.ui.setTarget(target, true)
+    this.placeHudAndButtons(standing - target)
   }
 
   private updateGhost(dt: number): void {
@@ -300,7 +322,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     } else {
       this.ghostClock += dt
       if (this.ghostClock > dur + this.ghostPauseS) this.ghostClock = 0
-      this.ghostDropCm = Math.max(0, sampleTrace(trace, Math.min(this.ghostClock, dur)))
+      this.ghostDropCm = this.ghostClock > dur ? 0 : Math.max(0, sampleTrace(trace, this.ghostClock))
     }
     const figure = this.ghost.getChild(0)
     figure.getTransform().setLocalPosition(new vec3(0, -this.ghostDropCm, 0))
@@ -329,12 +351,10 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const shape = Shape.createBoxShape()
     shape.size = new vec3(this.barWidthCm + 4, this.barThicknessCm + 8, this.barThicknessCm + 8)
     collider.shape = shape
-    this.targetBar.createComponent(Interactable.getTypeName())
-    this.manipulation = this.targetBar.createComponent(InteractableManipulation.getTypeName()) as InteractableManipulation
-    this.manipulation.setCanRotate(false)
-    this.manipulation.setCanScale(false)
-    this.manipulation.enableXTranslation = false
-    this.manipulation.enableZTranslation = false
+    this.barInteractable = this.targetBar.createComponent(Interactable.getTypeName()) as Interactable
+    this.barInteractable.onDragStart.add((e) => this.onBarDrag(e.interactor.planecastPoint, "start"))
+    this.barInteractable.onDragUpdate.add((e) => this.onBarDrag(e.interactor.planecastPoint, "update"))
+    this.barInteractable.onDragEnd.add((e) => this.onBarDrag(null, "end"))
   }
 
   // Builds a simple figure: head sphere at the root origin, torso and legs below.

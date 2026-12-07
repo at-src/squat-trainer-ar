@@ -90,7 +90,7 @@ function averageDepth(reps: RepRecord[]): number {
 export function describeSet(reps: RepRecord[], analysis: SetAnalysis): string {
   if (reps.length === 0) return "No reps recorded"
   if (analysis.droppedAtRep === null) {
-    return "Depth held across " + reps.length + " reps"
+    return "Depth held across " + reps.length + (reps.length === 1 ? " rep" : " reps")
   }
   const before = analysis.droppedAtRep - 1
   const first = before === 1 ? "rep 1" : "reps 1 to " + before

@@ -170,8 +170,8 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.ghostLabel.text = label
   }
 
-  // Draws one bar per rep, a target line, and the summary line.
-  showChart(reps: ChartRep[], targetCm: number, summary: string): void {
+  // Draws one bar per rep, a target line, and the summary line; warn colors the summary as a warning.
+  showChart(reps: ChartRep[], targetCm: number, summary: string, warn: boolean): void {
     this.chartRoot.enabled = true
     const old: SceneObject[] = []
     for (let i = 0; i < this.chartBarsRoot.getChildrenCount(); i++) old.push(this.chartBarsRoot.getChild(i))
@@ -179,6 +179,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
 
     this.chartTitleText.text = reps.length + (reps.length === 1 ? " rep" : " reps") + "  |  target " + Math.round(targetCm) + " cm"
     this.chartSummaryText.text = summary
+    this.chartSummaryText.textFill.color = warn ? this.warnColor : this.goodColor
 
     const n = Math.max(1, reps.length)
     const slot = this.chartWidthCm / n
@@ -191,8 +192,8 @@ export class SquatTrainerUI extends BaseScriptComponent {
       const color = r.dropped || r.shallow ? this.warnColor : this.chartBarColor
       const bar = addMeshObject(this.chartBarsRoot, "ChartBar" + r.index, buildBox(barW, h, 1), this.chartMaterial, color)
       bar.obj.getTransform().setLocalPosition(new vec3(x, baseY + h / 2, 0))
-      this.addLabel(this.chartBarsRoot, "ChartValue" + r.index, Math.round(r.depthCm) + "", "Caption", new vec3(x, baseY + h + 2, 0.2), this.textColor, 0.6)
-      this.addLabel(this.chartBarsRoot, "ChartRepNum" + r.index, "" + r.index, "Caption", new vec3(x, baseY - 2.5, 0.2), new vec4(1, 1, 1, 0.6), 0.6)
+      this.addLabel(this.chartBarsRoot, "ChartValue" + r.index, Math.round(r.depthCm) + "", "Headline2", new vec3(x, baseY + h + 2.5, 0.2), this.textColor, 1)
+      this.addLabel(this.chartBarsRoot, "ChartRepNum" + r.index, "" + r.index, "Headline2", new vec3(x, baseY - 3, 0.2), new vec4(1, 1, 1, 0.6), 1)
     }
     const lineY = baseY + targetCm * this.chartScale
     const line = addMeshObject(this.chartBarsRoot, "ChartTargetLine", buildBox(this.chartWidthCm + 4, 0.3, 0.3), this.chartMaterial, this.goodColor)
@@ -283,7 +284,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
       this.lastDepthText = this.makeText(c, "LastDepthText", "Squat down to the bar", "Headline1", 40, this.textColor)
     })
     this.flexChild(col, "StatusItem", 40, 2.6, (c) => {
-      this.statusText = this.makeText(c, "StatusText", "", "Headline2", 40, this.goodColor)
+      this.statusText = this.makeText(c, "StatusText", "", "Headline1", 40, this.goodColor)
     })
     this.flexChild(col, "TargetItem", 40, 2.4, (c) => {
       this.targetText = this.makeText(c, "TargetText", "Target 40 cm", "Headline2", 40, new vec4(1, 1, 1, 0.75))
@@ -305,16 +306,16 @@ export class SquatTrainerUI extends BaseScriptComponent {
       const btn = so.createComponent(Button.getTypeName()) as Button
       btn.size = new vec3(w, h, 1)
       btn.onTriggerUp.add(onClick)
-      labelText = this.makeText(so, name + "Label", label, "Button", w - 0.5, this.textColor)
+      labelText = this.makeText(so, name + "Label", label, "Headline1", w - 0.5, this.textColor)
       labelText.getSceneObject().getTransform().setLocalPosition(new vec3(0, 0, BUTTON_LABEL_Z))
     })
     return labelText
   }
 
   private buildChart(): void {
-    this.chartTitleText = this.makeText(this.chartRoot, "ChartTitleText", "", "Headline2", 60, this.textColor)
+    this.chartTitleText = this.makeText(this.chartRoot, "ChartTitleText", "", "HeadlineXL", 70, this.textColor)
     this.chartTitleText.getSceneObject().getTransform().setLocalPosition(new vec3(0, 26, 0))
-    this.chartSummaryText = this.makeText(this.chartRoot, "ChartSummaryText", "", "Headline2", 80, this.warnColor)
+    this.chartSummaryText = this.makeText(this.chartRoot, "ChartSummaryText", "", "HeadlineXL", 100, this.warnColor)
     this.chartSummaryText.getSceneObject().getTransform().setLocalPosition(new vec3(0, 21, 0))
     this.chartBarsRoot = global.scene.createSceneObject("ChartBars")
     this.chartBarsRoot.setParent(this.chartRoot)
