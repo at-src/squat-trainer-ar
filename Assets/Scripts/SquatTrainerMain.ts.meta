@@ -1,0 +1,99 @@
+- !<AssetImportMetadata/b447c53d-0e3d-4587-a4d8-c126a5215085>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 244ddb0b-229c-40d9-8114-10fccc440e91
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 244ddb0b-229c-40d9-8114-10fccc440e91
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 25bbebd7-9ac7-44f7-9431-fec32dea6283
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/25bbebd7-9ac7-44f7-9431-fec32dea6283>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  ComponentUid: e957e6dc-b331-4410-b2d5-9638a97f5521
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    barColor: false
+    barDistanceCm: false
+    barReachedColor: false
+    barThicknessCm: false
+    barWidthCm: false
+    baseMaterial: false
+    chartBelowHeadCm: false
+    chartDistanceCm: false
+    confirmSeconds: false
+    ghost: false
+    ghostColor: false
+    ghostSideCm: false
+    head: false
+    promptBelowEyeCm: false
+    targetBar: false
+    ui: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - head: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      ui: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      targetBar: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      ghost: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      baseMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      barDistanceCm: !<float> 120.000000
+      barWidthCm: !<float> 60.000000
+      barThicknessCm: !<float> 4.000000
+      ghostSideCm: !<float> 80.000000
+      chartDistanceCm: !<float> 150.000000
+      chartBelowHeadCm: !<float> 30.000000
+      promptBelowEyeCm: !<float> 15.000000
+      barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
+      barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
+      ghostColor: !<Vec4> {x: 0.350000, y: 0.450000, z: 0.600000, w: 0.500000}
+      confirmSeconds: 1.500000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @ui {"widget":"label", "label":"Squat Trainer: reads head height, counts reps, drives bar, ghost and chart"}'
+    - '// @ui {"widget":"separator"}'
+    - '// @ui {"widget":"group_start", "label":"Scene"}'
+    - "// @input SceneObject head {\"hint\":\"Object whose world position is the user's head (the camera)\"}"
+    - '// @input AssignableType_1 ui {"hint":"UI module with prompt, rep HUD, buttons and chart"}'
+    - '// @input SceneObject targetBar {"hint":"Target bar object; the bar mesh and drag handle are built on it"}'
+    - '// @input SceneObject ghost {"hint":"Ghost root object; the see-through figure is built under it"}'
+    - '// @input Asset.Material baseMaterial {"hint":"Unlit material cloned for the bar and ghost"}'
+    - '// @ui {"widget":"group_end"}'
+    - '// @ui {"widget":"group_start", "label":"Layout (cm)"}'
+    - '// @input float barDistanceCm = 120 {"hint":"Distance of the bar in front of the start position", "widget":"slider", "min":60, "max":200, "step":5}'
+    - '// @input float barWidthCm = 60 {"hint":"Bar width", "widget":"slider", "min":20, "max":120, "step":1}'
+    - '// @input float barThicknessCm = 4 {"hint":"Bar thickness", "widget":"slider", "min":1, "max":10, "step":0.5}'
+    - '// @input float ghostSideCm = 80 {"hint":"Ghost distance to the side of the start position", "widget":"slider", "min":30, "max":200, "step":5}'
+    - '// @input float chartDistanceCm = 150 {"hint":"Distance of the summary chart in front of the start position", "widget":"slider", "min":80, "max":250, "step":5}'
+    - '// @input float chartBelowHeadCm = 30 {"hint":"How far below standing head height the chart center sits (chest height)", "widget":"slider", "min":0, "max":80, "step":1}'
+    - '// @input float promptBelowEyeCm = 15 {"hint":"How far below eye level the start prompt sits", "widget":"slider", "min":0, "max":60, "step":1}'
+    - '// @ui {"widget":"group_end"}'
+    - '// @ui {"widget":"group_start", "label":"Look"}'
+    - '// @input vec4 barColor = {0.55,0.8,1,1} {"hint":"Bar color before the target is reached", "widget":"color"}'
+    - '// @input vec4 barReachedColor = {0.35,1,0.45,1} {"hint":"Bar color once the target depth is reached", "widget":"color"}'
+    - '// @input vec4 ghostColor = {0.35,0.45,0.6,0.5} {"hint":"Ghost color; dim colors read as see-through on the additive display", "widget":"color"}'
+    - '// @input float confirmSeconds = 1.5 {"hint":"Seconds the calibration confirmation stays visible", "widget":"slider", "min":0.5, "max":5, "step":0.1}'
+    - '// @ui {"widget":"group_end"}'

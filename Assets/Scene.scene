@@ -4,6 +4,8 @@
     - !<own> 00000000-0000-0065-0000-000000000064
     - !<own> 0005641c-028d-459a-0000-000000014b4d
     - !<own> f5d74682-203a-4970-81ea-9fa7b88c96bb
+    - !<own> 7c4459a6-b7c8-4a9b-9740-c5819ed83ad1
+    - !<own> 12562bd6-eae4-43f4-ac4f-e9cd030772db
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -481,6 +483,21 @@
   ScriptTypes:
     "":
       {}
+- !<SceneObject/12562bd6-eae4-43f4-ac4f-e9cd030772db>
+  PrefabRemaps:
+    []
+  Name: AiPreviewAgent Handler
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> b3ea9b02-5171-480b-b36e-1a4d3d8376ea
 - !<SceneObject/126f3577-bc27-4a20-8d6e-a511bc459c49>
   PrefabRemaps:
     []
@@ -693,6 +710,33 @@
     ring-3_end_end_end: !<reference> b93dfa60-41bd-4999-ac0f-4b2f1df2bdaf
     thumb-3_end_end_end_end: !<reference> 08e3cc22-f2e1-49fb-9ddc-145fe6547ce3
     pinky-3_end_end: !<reference> d08269e3-acd4-4156-b5b9-477ca259611d
+- !<ScriptComponent/2bae7e67-f3fb-481d-bcdc-dbca3e754d3b>
+  PrefabRemaps:
+    []
+  Name: SquatTrainerUI
+  Enabled: true
+  ScriptAsset: !<reference> 9d058832-d42a-49da-ac85-7ca949558805
+  ScriptInputsDefault:
+    textColor: true
+    warnColor: true
+    goodColor: true
+    chartBarColor: true
+    chartScale: true
+    chartWidthCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      textColor: !<Vec4> {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
+      warnColor: !<Vec4> {x: 1.000000, y: 0.750000, z: 0.350000, w: 1.000000}
+      goodColor: !<Vec4> {x: 0.450000, y: 0.950000, z: 0.550000, w: 1.000000}
+      chartBarColor: !<Vec4> {x: 0.450000, y: 0.800000, z: 1.000000, w: 1.000000}
+      chartScale: 0.500000
+      chartWidthCm: !<float> 70.000000
+      chartMaterial: !<reference.Material> af920ec5-b98c-44d0-bf1b-1501385ef18d
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/2dae2a27-8ce6-466a-8bff-622195c1b3a8>
   PrefabRemaps:
     []
@@ -1338,6 +1382,23 @@
     - !<own> 3b4f5057-b516-4d3b-9c8d-14c81af2f505
   Components:
     []
+- !<SceneObject/7c4459a6-b7c8-4a9b-9740-c5819ed83ad1>
+  PrefabRemaps:
+    []
+  Name: SquatTrainer
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    - !<own> 8d46880f-56b2-4b73-b2d7-01f293e75040
+    - !<own> 86bc3156-d3bb-42a1-8ef7-954676f2cfac
+    - !<own> f453d06a-81c6-42c6-bdb8-13a93d6d003a
+  Components:
+    - !<own> fb39333b-0117-4ffb-a328-d5041ab2ff77
 - !<SceneObject/7e2075c6-0882-4275-8365-16a03da73298>
   PrefabRemaps:
     []
@@ -1458,6 +1519,21 @@
     - !<own> 6c1f70d7-86d0-4972-b203-29780f8798e6
   Components:
     []
+- !<SceneObject/86bc3156-d3bb-42a1-8ef7-954676f2cfac>
+  PrefabRemaps:
+    []
+  Name: Ghost
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 80.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    []
 - !<SceneObject/879ce45b-bd5e-40ff-a3fe-d821523427e4>
   PrefabRemaps:
     []
@@ -1527,6 +1603,21 @@
     HasSegmentScaleCompensation: false
   Children:
     - !<own> b859e31c-4c76-46bd-bd6a-042228e52728
+  Components:
+    []
+- !<SceneObject/8d46880f-56b2-4b73-b2d7-01f293e75040>
+  PrefabRemaps:
+    []
+  Name: TargetBar
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: -40.000000, z: -120.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
   Components:
     []
 - !<SceneObject/8fe2a532-9bf3-4cde-b598-04ce5470718d>
@@ -1790,6 +1881,22 @@
     - !<own> 3de2c7ea-1525-465a-9056-68565a4014a7
   Components:
     []
+- !<ScriptComponent/b3ea9b02-5171-480b-b36e-1a4d3d8376ea>
+  PrefabRemaps:
+    []
+  Name: AgentInspectScript
+  Enabled: true
+  ScriptAsset: !<reference> 0b25079c-f5bf-4c6d-96c4-f43b89dfa213
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/b463be13-dddb-4b36-a3dd-c344bd3d8ef5>
   PrefabRemaps:
     []
@@ -2382,6 +2489,21 @@
   Components:
     - !<own> d3e2fbc5-8795-4913-9af6-c8626f8e6d9c
     - !<own> 275aeb4d-77ac-4b1b-811e-907652542110
+- !<SceneObject/f453d06a-81c6-42c6-bdb8-13a93d6d003a>
+  PrefabRemaps:
+    []
+  Name: TrainerUI
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 2bae7e67-f3fb-481d-bcdc-dbca3e754d3b
 - !<SceneObject/f5d74682-203a-4970-81ea-9fa7b88c96bb>
   PrefabRemaps:
     - 012a3973-9507-4230-a6ff-2b8dfd2154fe: e3ec5982-f5aa-45f3-4551-4d3a92a1f432
@@ -2573,6 +2695,47 @@
     - !<own> a7526b33-fca3-4f28-8e32-b0e9aa13c4b4
   Components:
     []
+- !<ScriptComponent/fb39333b-0117-4ffb-a328-d5041ab2ff77>
+  PrefabRemaps:
+    []
+  Name: SquatTrainerMain
+  Enabled: true
+  ScriptAsset: !<reference> 244ddb0b-229c-40d9-8114-10fccc440e91
+  ScriptInputsDefault:
+    barDistanceCm: true
+    barWidthCm: true
+    barThicknessCm: true
+    ghostSideCm: true
+    chartDistanceCm: true
+    chartBelowHeadCm: true
+    promptBelowEyeCm: true
+    barColor: true
+    barReachedColor: true
+    ghostColor: true
+    confirmSeconds: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      head: !<reference.SceneObject> 00000000-0000-0065-0000-000000000064
+      ui: !<MappingBased.AssignableType_1> 2bae7e67-f3fb-481d-bcdc-dbca3e754d3b
+      targetBar: !<reference.SceneObject> 8d46880f-56b2-4b73-b2d7-01f293e75040
+      ghost: !<reference.SceneObject> 86bc3156-d3bb-42a1-8ef7-954676f2cfac
+      baseMaterial: !<reference.Material> af920ec5-b98c-44d0-bf1b-1501385ef18d
+      barDistanceCm: !<float> 120.000000
+      barWidthCm: !<float> 60.000000
+      barThicknessCm: !<float> 4.000000
+      ghostSideCm: !<float> 80.000000
+      chartDistanceCm: !<float> 150.000000
+      chartBelowHeadCm: !<float> 30.000000
+      promptBelowEyeCm: !<float> 15.000000
+      barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
+      barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
+      ghostColor: !<Vec4> {x: 0.350000, y: 0.450000, z: 0.600000, w: 0.500000}
+      confirmSeconds: 1.500000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/fcc185fc-4e88-4e9e-9c71-40bd83b1b0ed>
   PrefabRemaps:
     []

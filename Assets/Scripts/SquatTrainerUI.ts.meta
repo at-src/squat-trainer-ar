@@ -1,0 +1,68 @@
+- !<AssetImportMetadata/1d4acf3e-7fdb-43d1-9bcc-5b36a10a377f>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 9d058832-d42a-49da-ac85-7ca949558805
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 9d058832-d42a-49da-ac85-7ca949558805
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 300a83e7-3afe-4f79-8fd5-f7c4546818cc
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/300a83e7-3afe-4f79-8fd5-f7c4546818cc>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  ComponentUid: 73cfd8a4-693c-4fd7-921c-cedb5df3ca8a
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    chartBarColor: false
+    chartMaterial: false
+    chartScale: false
+    chartWidthCm: false
+    goodColor: false
+    textColor: false
+    warnColor: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - textColor: !<Vec4> {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
+      warnColor: !<Vec4> {x: 1.000000, y: 0.750000, z: 0.350000, w: 1.000000}
+      goodColor: !<Vec4> {x: 0.450000, y: 0.950000, z: 0.550000, w: 1.000000}
+      chartBarColor: !<Vec4> {x: 0.450000, y: 0.800000, z: 1.000000, w: 1.000000}
+      chartScale: 0.500000
+      chartWidthCm: !<float> 70.000000
+      chartMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @ui {"widget":"label", "label":"Squat Trainer UI: prompt, rep HUD, buttons and summary chart"}'
+    - '// @ui {"widget":"separator"}'
+    - '// @ui {"widget":"group_start", "label":"Settings"}'
+    - '// @input vec4 textColor = {1,1,1,1} {"hint":"Primary text color", "widget":"color"}'
+    - '// @input vec4 warnColor = {1,0.75,0.35,1} {"hint":"Color for warnings such as too shallow and leaning", "widget":"color"}'
+    - '// @input vec4 goodColor = {0.45,0.95,0.55,1} {"hint":"Color for good reps and confirmations", "widget":"color"}'
+    - '// @input vec4 chartBarColor = {0.45,0.8,1,1} {"hint":"Chart bar color for reps at or above the target", "widget":"color"}'
+    - '// @input float chartScale = 0.5 {"hint":"Chart bar height in cm per cm of squat depth", "widget":"slider", "min":0.1, "max":1, "step":0.05}'
+    - '// @input float chartWidthCm = 70 {"hint":"Chart width in cm", "widget":"slider", "min":20, "max":120, "step":1}'
+    - '// @input Asset.Material chartMaterial {"hint":"Unlit material cloned for the chart bars"}'
+    - '// @ui {"widget":"group_end"}'

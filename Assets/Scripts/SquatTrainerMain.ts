@@ -1,0 +1,350 @@
+import {Interactable} from "SpectaclesInteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
+import {InteractableManipulation} from "SpectaclesInteractionKit.lspkg/Components/Interaction/InteractableManipulation/InteractableManipulation"
+import {RepTracker, RepRecord, HeadSample, TracePoint, describeSet, idealRepTrace, sampleTrace, traceDuration} from "./RepTracker"
+import {SquatTrainerUI, ChartRep} from "./SquatTrainerUI"
+import {buildBox, buildSphere, addMeshObject} from "./MeshShapes"
+
+export type GhostMode = "last" | "ideal"
+
+@component
+export class SquatTrainerMain extends BaseScriptComponent {
+  @ui.label("Squat Trainer: reads head height, counts reps, drives bar, ghost and chart")
+  @ui.separator
+  @ui.group_start("Scene")
+  @input
+  @hint("Object whose world position is the user's head (the camera)")
+  head: SceneObject
+
+  @input
+  @hint("UI module with prompt, rep HUD, buttons and chart")
+  ui: SquatTrainerUI
+
+  @input
+  @hint("Target bar object; the bar mesh and drag handle are built on it")
+  targetBar: SceneObject
+
+  @input
+  @hint("Ghost root object; the see-through figure is built under it")
+  ghost: SceneObject
+
+  @input
+  @hint("Unlit material cloned for the bar and ghost")
+  baseMaterial: Material
+  @ui.group_end
+
+  @ui.group_start("Layout (cm)")
+  @input
+  @hint("Distance of the bar in front of the start position")
+  @widget(new SliderWidget(60, 200, 5))
+  barDistanceCm: number = 120
+
+  @input
+  @hint("Bar width")
+  @widget(new SliderWidget(20, 120, 1))
+  barWidthCm: number = 60
+
+  @input
+  @hint("Bar thickness")
+  @widget(new SliderWidget(1, 10, 0.5))
+  barThicknessCm: number = 4
+
+  @input
+  @hint("Ghost distance to the side of the start position")
+  @widget(new SliderWidget(30, 200, 5))
+  ghostSideCm: number = 80
+
+  @input
+  @hint("Distance of the summary chart in front of the start position")
+  @widget(new SliderWidget(80, 250, 5))
+  chartDistanceCm: number = 150
+
+  @input
+  @hint("How far below standing head height the chart center sits (chest height)")
+  @widget(new SliderWidget(0, 80, 1))
+  chartBelowHeadCm: number = 30
+
+  @input
+  @hint("How far below eye level the start prompt sits")
+  @widget(new SliderWidget(0, 60, 1))
+  promptBelowEyeCm: number = 15
+  @ui.group_end
+
+  @ui.group_start("Look")
+  @input
+  @hint("Bar color before the target is reached")
+  @widget(new ColorWidget())
+  barColor: vec4 = new vec4(0.55, 0.8, 1, 1)
+
+  @input
+  @hint("Bar color once the target depth is reached")
+  @widget(new ColorWidget())
+  barReachedColor: vec4 = new vec4(0.35, 1, 0.45, 1)
+
+  @input
+  @hint("Ghost color; dim colors read as see-through on the additive display")
+  @widget(new ColorWidget())
+  ghostColor: vec4 = new vec4(0.35, 0.45, 0.6, 0.5)
+
+  @input
+  @hint("Seconds the calibration confirmation stays visible")
+  @widget(new SliderWidget(0.5, 5, 0.1))
+  confirmSeconds: number = 1.5
+  @ui.group_end
+
+  readonly tracker = new RepTracker()
+  ghostMode: GhostMode = "last"
+  barIsGreen = false
+  ghostDropCm = 0
+  draggingBar = false
+
+  private simulated = false
+  private barMaterial: Material
+  private manipulation: InteractableManipulation
+  private anchor = vec3.zero()
+  private forward = new vec3(0, 0, -1)
+  private right = new vec3(1, 0, 0)
+  private faceUser = quat.quatIdentity()
+  private confirmUntil = -1
+  private ghostClock = 0
+  private ghostPauseS = 1
+
+  onAwake(): void {
+    this.buildBar()
+    this.buildGhost()
+    this.targetBar.enabled = false
+    this.ghost.enabled = false
+    this.createEvent("OnStartEvent").bind(() => this.onStart())
+    this.createEvent("UpdateEvent").bind(() => this.onUpdate())
+  }
+
+  // Turns simulated head input on or off. While on, the camera height is not read and samples come from feedSample.
+  setSimulated(on: boolean): void {
+    this.simulated = on
+  }
+
+  get isSimulated(): boolean {
+    return this.simulated
+  }
+
+  // Feeds one head sample (cm, seconds) into the tracker and refreshes the view.
+  feedSample(t: number, pos: vec3): void {
+    this.processSample({t, x: pos.x, y: pos.y, z: pos.z})
+  }
+
+  // Starts a new set: hides the chart and runs calibration.
+  startSet(): void {
+    this.tracker.startCalibration()
+    this.ui.hideChart()
+    this.setSetVisible(false)
+    this.ui.setStartLabel("Recalibrate")
+    this.ui.setRepCount(0)
+    this.ui.setLastDepth("Squat down to the bar")
+    this.ui.setStatus("", false)
+    this.placeStartUi()
+    this.ui.showPrompt("Stand tall for 2 seconds", false)
+    this.confirmUntil = -1
+  }
+
+  // Ends the set and shows the summary chart.
+  endSet(): void {
+    if (!this.tracker.endSet()) return
+    this.showSummary()
+  }
+
+  toggleGhost(): void {
+    this.ghostMode = this.ghostMode === "last" ? "ideal" : "last"
+    this.ui.setGhostLabel(this.ghostMode === "last" ? "Ghost: Last rep" : "Ghost: Ideal")
+    this.ghostClock = 0
+  }
+
+  // Sets the target depth and moves the bar to match.
+  setTargetDepth(cm: number): void {
+    this.tracker.setTarget(cm)
+    this.ui.setTarget(this.tracker.targetCm, false)
+    this.layoutAroundBar()
+  }
+
+  private onStart(): void {
+    this.ui.onStart.add(() => this.startSet())
+    this.ui.onGhostToggle.add(() => this.toggleGhost())
+    this.ui.onEndSet.add(() => this.endSet())
+    this.ui.setTarget(this.tracker.targetCm, false)
+    this.startSet()
+  }
+
+  private onUpdate(): void {
+    if (!this.simulated) {
+      const p = this.head.getTransform().getWorldPosition()
+      this.processSample({t: getTime(), x: p.x, y: p.y, z: p.z})
+    }
+    if (this.tracker.phase === "calibrating") this.placeStartUi()
+    this.updateDrag()
+    this.updateGhost(getDeltaTime())
+    if (this.confirmUntil >= 0 && getTime() >= this.confirmUntil) {
+      this.confirmUntil = -1
+      this.ui.hidePrompt()
+    }
+  }
+
+  private processSample(s: HeadSample): void {
+    const events = this.tracker.update(s)
+    for (const e of events) {
+      if (e.kind === "calibrated") this.onCalibrated()
+      else if (e.kind === "repEnded") this.onRepEnded(e.rep)
+      else if (e.kind === "setEnded") this.showSummary()
+    }
+    if (this.tracker.phase === "inRep") {
+      const drop = Math.max(0, this.tracker.repMaxDropCm)
+      if (this.tracker.leaningNow) this.ui.setStatus("leaning", true)
+      else this.ui.setStatus("depth " + Math.round(drop) + " cm", false)
+    }
+    this.setBarGreen(this.tracker.targetReached)
+  }
+
+  private onCalibrated(): void {
+    this.placeSetContent()
+    this.ui.showPrompt("Calibrated. Squat when ready", true)
+    this.confirmUntil = getTime() + this.confirmSeconds
+    this.setSetVisible(true)
+    this.ghostClock = 0
+  }
+
+  private onRepEnded(rep: RepRecord): void {
+    this.ui.setRepCount(rep.index)
+    this.ui.setLastDepth("Last rep " + Math.round(rep.depthCm) + " cm")
+    if (rep.leaning) this.ui.setStatus(rep.shallow ? "leaning, too shallow" : "leaning", true)
+    else if (rep.shallow) this.ui.setStatus("too shallow", true)
+    else this.ui.setStatus("good depth", false)
+    if (this.ghostMode === "last") this.ghostClock = 0
+  }
+
+  private showSummary(): void {
+    this.setSetVisible(false)
+    this.ui.hidePrompt()
+    this.ui.setStartLabel("Start")
+    const reps = this.tracker.reps
+    const analysis = this.tracker.analysis()
+    const chart: ChartRep[] = reps.map((r) => ({
+      index: r.index,
+      depthCm: r.depthCm,
+      shallow: r.shallow,
+      dropped: analysis.droppedAtRep !== null && r.index >= analysis.droppedAtRep,
+    }))
+    const standing = this.tracker.standingHeightCm
+    const pos = this.anchor.add(this.forward.uniformScale(this.chartDistanceCm)).add(new vec3(0, standing - this.chartBelowHeadCm - this.anchor.y, 0))
+    this.ui.placeChart(pos, this.faceUser)
+    this.ui.showChart(chart, this.tracker.targetCm, describeSet(reps, analysis))
+  }
+
+  // Captures the start pose from the head and places the prompt in front of it.
+  private placeStartUi(): void {
+    const t = this.head.getTransform()
+    const p = t.getWorldPosition()
+    let f = t.forward.uniformScale(-1)
+    f = new vec3(f.x, 0, f.z)
+    if (f.length < 0.001) f = new vec3(0, 0, -1)
+    this.forward = f.normalize()
+    this.right = this.forward.cross(vec3.up()).normalize()
+    this.faceUser = quat.lookAt(this.forward.uniformScale(-1), vec3.up())
+    this.anchor = p
+    this.ui.placePrompt(p.add(this.forward.uniformScale(this.barDistanceCm)).add(new vec3(0, -this.promptBelowEyeCm, 0)), this.faceUser)
+  }
+
+  // Places bar, HUD, buttons and ghost around the calibrated standing position.
+  private placeSetContent(): void {
+    const standing = this.tracker.standingHeightCm
+    this.anchor = new vec3(this.anchor.x, standing, this.anchor.z)
+    this.layoutAroundBar()
+    const g = this.anchor.add(this.right.uniformScale(this.ghostSideCm))
+    this.ghost.getTransform().setWorldPosition(new vec3(g.x, standing, g.z))
+    this.ghost.getTransform().setWorldRotation(this.faceUser)
+  }
+
+  private layoutAroundBar(): void {
+    const standing = this.tracker.standingHeightCm
+    const c = this.anchor.add(this.forward.uniformScale(this.barDistanceCm))
+    const barY = standing - this.tracker.targetCm
+    const bt = this.targetBar.getTransform()
+    bt.setWorldPosition(new vec3(c.x, barY, c.z))
+    bt.setWorldRotation(this.faceUser)
+    this.placeHudAndButtons(barY)
+  }
+
+  private placeHudAndButtons(barY: number): void {
+    const c = this.anchor.add(this.forward.uniformScale(this.barDistanceCm))
+    this.ui.placeHud(new vec3(c.x, barY + 11, c.z), this.faceUser)
+    this.ui.placeButtons(new vec3(c.x, barY - 8, c.z), this.faceUser)
+  }
+
+  // Reads the dragged bar height and converts it to a target depth.
+  private updateDrag(): void {
+    if (!this.manipulation) return
+    const dragging = this.manipulation.isManipulating()
+    if (!dragging && !this.draggingBar) return
+    const barY = this.targetBar.getTransform().getWorldPosition().y
+    const target = Math.max(1, Math.round(this.tracker.standingHeightCm - barY))
+    this.tracker.setTarget(target)
+    this.ui.setTarget(target, dragging)
+    this.placeHudAndButtons(barY)
+    this.draggingBar = dragging
+  }
+
+  private updateGhost(dt: number): void {
+    if (!this.ghost.enabled) return
+    let trace: TracePoint[]
+    if (this.ghostMode === "ideal") trace = idealRepTrace(this.tracker.targetCm)
+    else trace = this.tracker.lastRep ? this.tracker.lastRep.trace : []
+    const dur = traceDuration(trace)
+    if (dur <= 0) {
+      this.ghostDropCm = 0
+    } else {
+      this.ghostClock += dt
+      if (this.ghostClock > dur + this.ghostPauseS) this.ghostClock = 0
+      this.ghostDropCm = Math.max(0, sampleTrace(trace, Math.min(this.ghostClock, dur)))
+    }
+    const figure = this.ghost.getChild(0)
+    figure.getTransform().setLocalPosition(new vec3(0, -this.ghostDropCm, 0))
+  }
+
+  private setSetVisible(visible: boolean): void {
+    this.targetBar.enabled = visible
+    this.ghost.enabled = visible
+    this.ui.setHudVisible(visible)
+  }
+
+  private setBarGreen(green: boolean): void {
+    if (green === this.barIsGreen) return
+    this.barIsGreen = green
+    this.barMaterial.mainPass.baseColor = green ? this.barReachedColor : this.barColor
+  }
+
+  private buildBar(): void {
+    const mesh = buildBox(this.barWidthCm, this.barThicknessCm, this.barThicknessCm)
+    const visual = this.targetBar.createComponent("Component.RenderMeshVisual") as RenderMeshVisual
+    visual.mesh = mesh
+    this.barMaterial = this.baseMaterial.clone()
+    this.barMaterial.mainPass.baseColor = this.barColor
+    visual.mainMaterial = this.barMaterial
+    const collider = this.targetBar.createComponent("Physics.ColliderComponent") as ColliderComponent
+    const shape = Shape.createBoxShape()
+    shape.size = new vec3(this.barWidthCm + 4, this.barThicknessCm + 8, this.barThicknessCm + 8)
+    collider.shape = shape
+    this.targetBar.createComponent(Interactable.getTypeName())
+    this.manipulation = this.targetBar.createComponent(InteractableManipulation.getTypeName()) as InteractableManipulation
+    this.manipulation.setCanRotate(false)
+    this.manipulation.setCanScale(false)
+    this.manipulation.enableXTranslation = false
+    this.manipulation.enableZTranslation = false
+  }
+
+  // Builds a simple figure: head sphere at the root origin, torso and legs below.
+  private buildGhost(): void {
+    const figure = global.scene.createSceneObject("GhostFigure")
+    figure.setParent(this.ghost)
+    addMeshObject(figure, "GhostHead", buildSphere(10), this.baseMaterial, this.ghostColor)
+    const torso = addMeshObject(figure, "GhostTorso", buildBox(30, 55, 16), this.baseMaterial, this.ghostColor)
+    torso.obj.getTransform().setLocalPosition(new vec3(0, -45, 0))
+    const legs = addMeshObject(figure, "GhostLegs", buildBox(26, 70, 14), this.baseMaterial, this.ghostColor)
+    legs.obj.getTransform().setLocalPosition(new vec3(0, -110, 0))
+  }
+}
