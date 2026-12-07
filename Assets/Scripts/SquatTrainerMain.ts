@@ -102,7 +102,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("How far below standing head height the chart center sits (chest height)")
   @widget(new SliderWidget(0, 80, 1))
-  chartBelowHeadCm: number = 30
+  chartBelowHeadCm: number = 29.5
 
   @input
   @hint("How far below eye level the start prompt sits")

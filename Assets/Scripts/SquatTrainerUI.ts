@@ -295,7 +295,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
     const n = Math.max(1, reps.length)
     const slot = this.chartWidthCm / n
     const barW = Math.min(5, slot * 0.6)
-    const baseY = -12
+    const baseY = -14
     const labelScale = (n > 8 ? 0.8 : 1) * CHART_TEXT_SCALE
     for (let i = 0; i < reps.length; i++) {
       const r = reps[i]
@@ -504,9 +504,9 @@ export class SquatTrainerUI extends BaseScriptComponent {
   }
 
   private buildChart(): void {
-    this.addBackPlate(this.chartRoot, "ChartBackPlate", this.chartWidthCm + 10, 48, new vec2(0, 5))
-    this.chartTitleText = this.addText(this.chartRoot, "ChartTitleText", "", "HeadlineXL", 70, this.textColor, new vec3(0, 25, CONTENT_Z))
-    this.chartSummaryText = this.addText(this.chartRoot, "ChartSummaryText", "", "HeadlineXL", 66, this.warnColor, new vec3(0, 20, CONTENT_Z))
+    this.addBackPlate(this.chartRoot, "ChartBackPlate", this.chartWidthCm + 10, 40, new vec2(0, 3))
+    this.chartTitleText = this.addText(this.chartRoot, "ChartTitleText", "", "HeadlineXL", 70, this.textColor, new vec3(0, 20, CONTENT_Z))
+    this.chartSummaryText = this.addText(this.chartRoot, "ChartSummaryText", "", "HeadlineXL", 66, this.warnColor, new vec3(0, 14.5, CONTENT_Z))
     this.chartTitleText.size = this.chartTitleText.size * CHART_TEXT_SCALE
     this.chartSummaryText.size = this.chartSummaryText.size * CHART_TEXT_SCALE
     this.chartBarsRoot = global.scene.createSceneObject("ChartBars")
