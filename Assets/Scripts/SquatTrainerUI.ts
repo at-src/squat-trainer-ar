@@ -270,6 +270,8 @@ export class SquatTrainerUI extends BaseScriptComponent {
 
   showPrompt(message: string, sub: string): void {
     this.startAnim.show()
+    this.promptText.horizontalOverflow = HorizontalOverflow.Overflow
+    this.promptText.size = Math.round(2.4 * 43.886)
     this.promptText.text = message
     this.calibText.text = sub
   }
@@ -302,6 +304,10 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.startAnim.show()
     this.setPickerVisible(false)
     this.introTitle.text = "HOW TO " + EXERCISE_NAMES[kind]
+    // The how-to sentence wraps inside the card on up to two lines.
+    this.promptText.horizontalOverflow = HorizontalOverflow.Wrap
+    this.promptText.layoutRect = Rect.create(-26, 26, -3.2, 3.2)
+    this.promptText.size = Math.round(1.9 * 43.886)
     this.promptText.text = sentence
     this.calibText.text = sub
   }
@@ -426,7 +432,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.timer.set(text)
   }
 
-  // Wall sit: difference to the best hold, green when ahead and red when behind.
+  // Wall sit: difference to the session's best hold, green when ahead and red when behind.
   setDelta(text: string, ahead: boolean): void {
     this.deltaText.text = text
     this.deltaText.textFill.color = text === "" ? NEON.white : ahead ? NEON.lime : NEON.red
@@ -811,7 +817,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
       this.statValues.push(v)
       this.statLabels.push(l)
     }
-    // Personal best banner: magenta pill outline with bright caps text.
+    // Session best banner: magenta pill outline with bright caps text.
     this.pbBanner = global.scene.createSceneObject("PersonalBestBanner")
     this.pbBanner.setParent(b)
     p.place(this.pbBanner, 8, 2.8, 0.6)
@@ -820,7 +826,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
     const pbm = new NeonMesh()
     appendGlowBand(pbm, 30, 3.2, 1.6, scaled(NEON.magenta, 0.35))
     addMesh(pbRoot, "PersonalBestGlow", pbm, this.glow)
-    const pbText = makeText(pbRoot, "PersonalBestText", "PERSONAL BEST", {emCm: 2.0, color: NEON.white, spacing: 0.25, widthCm: 30})
+    const pbText = makeText(pbRoot, "PersonalBestText", "SESSION BEST", {emCm: 2.0, color: NEON.white, spacing: 0.25, widthCm: 30})
     pbText.getSceneObject().getTransform().setLocalPosition(new vec3(0, 0, 0.3))
     this.pbBanner.enabled = false
     // Chart: title, depth-drop summary and bars.

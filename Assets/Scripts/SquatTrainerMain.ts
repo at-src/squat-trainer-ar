@@ -40,7 +40,7 @@ const STAND_FULLY_CM = 2.5
 export const INTRO_TEXT: {[k: string]: string} = {
   squat: "FEET SHOULDER WIDTH, SIT BACK UNTIL YOUR HEAD PASSES THE LINE",
   wallsit: "BACK ON A WALL, SLIDE DOWN TO THE LINE AND HOLD",
-  lunge: "STEP FORWARD, LOWER YOUR BACK KNEE, PINCH LEFT OR RIGHT FOR THE LEG YOU USE",
+  lunge: "STEP FORWARD, LOWER YOUR BACK KNEE. PINCH LEFT OR RIGHT.",
 }
 
 export const GRADE_COLORS: {[g: string]: vec4} = {
@@ -191,6 +191,11 @@ export class SquatTrainerMain extends BaseScriptComponent {
   maxTargetCm: number = 80
 
   @input
+  @hint("Seconds standing still after a rep before the set ends by itself (lunges use at least 20 s)")
+  @widget(new SliderWidget(3, 120, 1))
+  autoEndSeconds: number = 8
+
+  @input
   @hint("Default lunge target depth (head drop)")
   @widget(new SliderWidget(10, 60, 1))
   lungeTargetCm: number = 30
@@ -211,6 +216,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   lastSummary: SummaryData | null = null
 
   private simulated = false
+  private sessionBests: {[k: string]: number} = {}
   private waitingForPick = false
   private introActive = false
   private introStartT = 0
@@ -256,6 +262,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private fx: FeedbackFx
 
   onAwake(): void {
+    this.tracker.config.autoEndSeconds = this.autoEndSeconds
     this.targets = {squat: this.tracker.targetCm, wallsit: this.tracker.targetCm, lunge: this.lungeTargetCm}
     this.buildBar()
     this.buildGhost()
@@ -293,7 +300,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.targets[this.exercise] = this.tracker.targetCm
     this.exercise = kind
     // Lunges need longer pauses to switch sides, so they get a longer idle window before the set auto-ends.
-    this.tracker.config.autoEndSeconds = kind === "lunge" ? 20 : 8
+    this.tracker.config.autoEndSeconds = kind === "lunge" ? Math.max(20, this.autoEndSeconds) : this.autoEndSeconds
     this.tracker.setTarget(this.targets[kind])
     this.ui.setTarget(this.tracker.targetCm, false)
     this.startSet()
@@ -555,7 +562,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
       this.ui.setLastDepth("SINK BELOW THE LINE")
       this.ui.setStatus("TIMER RUNS WHILE BELOW", false)
       const best = this.storedFloat("best_hold_s")
-      this.ui.setDelta(best > 0 ? "BEST " + formatRaceTime(best) : "NO BEST YET", true)
+      this.ui.setDelta(best > 0 ? "SESSION BEST " + formatRaceTime(best) : "NO SESSION BEST YET", true)
     } else {
       this.ui.setRepCount(0)
       this.ui.setLastDepth(this.exercise === "lunge" ? "LUNGE TO THE LINE" : "SQUAT TO THE LINE")
@@ -629,7 +636,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     if (this.tracker.analysis().droppedAtRep !== null) this.depthDropUntil = this.lastT + 3
   }
 
-  // Ends the running set: stops the timer, scores it, stores bests and shows the summary panel.
+  // Ends the running set: stops the timer, scores it, updates the session bests and shows the summary panel.
   private finishSet(): void {
     if (!this.setRunning) return
     this.setRunning = false
@@ -650,8 +657,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
         gradeLetter: gradeHold(hold),
         stats: [
           {label: "HOLD TIME", value: formatRaceTime(hold)},
-          {label: "PREVIOUS BEST", value: best > 0 ? formatRaceTime(best) : "--"},
-          {label: "VS BEST", value: best > 0 ? formatDelta(hold - best) : "--", color: best > 0 ? (hold >= best ? NEON.lime : NEON.red) : NEON.white},
+          {label: "SESSION BEST", value: best > 0 ? formatRaceTime(best) : "--"},
+          {label: "VS SESSION BEST", value: best > 0 ? formatDelta(hold - best) : "--", color: best > 0 ? (hold >= best ? NEON.lime : NEON.red) : NEON.white},
           {label: "AVG DEPTH", value: Math.round(avg) + " CM"},
         ],
         reps: [],
@@ -708,13 +715,13 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.ui.showSummary(data)
   }
 
+  // Bests are kept in memory for this session only (saving between sessions is out of scope).
   private storedFloat(key: string): number {
-    const store = global.persistentStorageSystem.store
-    return store.has(key) ? store.getFloat(key) : 0
+    return this.sessionBests[key] !== undefined ? this.sessionBests[key] : 0
   }
 
   private storeFloat(key: string, value: number): void {
-    global.persistentStorageSystem.store.putFloat(key, value)
+    this.sessionBests[key] = value
   }
 
   // Captures the start pose from the head and places the start panel in front of it.
