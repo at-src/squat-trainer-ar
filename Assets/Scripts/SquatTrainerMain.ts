@@ -50,6 +50,19 @@ export const GRADE_COLORS: {[g: string]: vec4} = {
   "TOO SHALLOW": NEON.amber,
 }
 
+
+// Phase lock: going down, the ghost's depth is the user's progress toward the reference depth times that depth
+// (so it never leads or lags); coming up, it is the user's ascent fraction times the depth the ghost reached.
+function lockedGhostDepth(drop: number, s: {lockRef: number; lockMax: number; lockBottom: number}): number {
+  if (drop >= s.lockMax) {
+    s.lockMax = drop
+    const progress = s.lockRef > 0 ? Math.min(1, drop / s.lockRef) : 0
+    s.lockBottom = progress * s.lockRef
+    return s.lockBottom
+  }
+  const ascent = s.lockMax > 0 ? Math.max(0, drop / s.lockMax) : 0
+  return ascent * s.lockBottom
+}
 @component
 export class SquatTrainerMain extends BaseScriptComponent {
   @ui.label("Squat Trainer: reads head height, runs squat, wall sit and lunge sets, drives the target line, ghost and summary")
@@ -232,6 +245,12 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private descending = false
   private descentT = 0
   private lastLeadS = 0
+  lockRef = 0
+  lockMax = 0
+  lockBottom = 0
+  private lockGhost = 0
+  private prevSampleDrop = 0
+  private ghostHistory: {t: number; d: number}[] = [{t: 0, d: 0}]
   private figure: GhostFigure
   private echoes: GhostFigure[] = []
   private fx: FeedbackFx
@@ -605,6 +624,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
     if (this.descending) this.lastLeadS = Math.max(0, this.lastT - rep.durationS - this.descentT)
     this.lastActivityT = this.lastT
     this.minSinceRepEnd = 99
+    this.descending = false
+    this.lockGhost = 0
     if (this.tracker.analysis().droppedAtRep !== null) this.depthDropUntil = this.lastT + 3
   }
 
@@ -783,6 +804,23 @@ export class SquatTrainerMain extends BaseScriptComponent {
   }
 
   private refreshGhostPose(): void {
+    if (!this.introActive) {
+      // During a set the ghost is phase-locked to the user's current rep (see lockGhost).
+      this.ghostDropCm = this.descending ? this.lockGhost : 0
+      this.figure.setDepth(this.ghostDropCm)
+      this.ghostHistory.push({t: this.lastT, d: this.ghostDropCm})
+      while (this.ghostHistory.length > 2 && this.ghostHistory[1].t < this.lastT - 0.3) this.ghostHistory.shift()
+      for (let i = 0; i < this.echoes.length; i++) {
+        const want = this.lastT - 0.1 * (i + 1)
+        let d = this.ghostHistory[0].d
+        for (const h of this.ghostHistory) {
+          if (h.t > want) break
+          d = h.d
+        }
+        this.echoes[i].setDepth(d)
+      }
+      return
+    }
     if (this.replay.length === 0) {
       this.ghostDropCm = 0
     } else {
@@ -805,22 +843,33 @@ export class SquatTrainerMain extends BaseScriptComponent {
   // Watches the head drop: passing the trigger starts a descent (and the ghost replay); rising back above half the
   // trigger while standing ends it. Records when the user's rep was deepest so the next last-rep replay matches it.
   private trackDescent(t: number, drop: number): void {
+    const increasing = drop > this.prevSampleDrop
+    this.prevSampleDrop = drop
     if (!this.descending) {
       this.minSinceRepEnd = Math.min(this.minSinceRepEnd, drop)
-      if (drop >= GHOST_TRIGGER_CM && (this.tracker.phase === "standing" || this.tracker.phase === "inRep")) {
+      if (drop >= GHOST_TRIGGER_CM && increasing && (this.tracker.phase === "standing" || this.tracker.phase === "inRep")) {
         this.descending = true
         this.descentT = t
         this.cueMax = drop
         this.cueMaxT = t
         this.cueBottomSeen = false
         if (this.tracker.reps.length > 0 && this.minSinceRepEnd > STAND_FULLY_CM) this.standFullyUntil = t + 2
-        this.startGhostReplay(t)
+        // Reference depth for the ghost: the previous rep's depth (last mode) or the target (ideal mode).
+        const last = this.tracker.lastRep
+        this.lockRef = this.ghostMode === "last" && last ? last.depthCm : this.tracker.targetCm
+        this.lockMax = 0
+        this.lockBottom = 0
+      } else {
+        this.lockGhost = 0
+        return
       }
-      return
     }
-    if (this.tracker.phase === "standing" && drop < GHOST_TRIGGER_CM / 2) this.descending = false
+    this.lockGhost = lockedGhostDepth(drop, this)
+    if (this.tracker.phase === "standing" && drop < GHOST_TRIGGER_CM / 2) {
+      this.descending = false
+      this.lockGhost = 0
+    }
   }
-
   private startGhostReplay(t: number): void {
     if (this.exercise !== "squat") return
     const last = this.tracker.lastRep
@@ -868,8 +917,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
     ft.setLocalScale(new vec3(s, s, s))
     ft.setLocalPosition(new vec3(0, 0.3, 0))
     if (this.ghostFacesLeft) ft.setLocalRotation(quat.angleAxis(Math.PI, vec3.up()))
-    for (let i = 0; i < 2; i++) {
-      const k = i === 0 ? 0.4 : 0.2
+    // One dim trail echo, so the figure is two draw calls in total.
+    for (let i = 0; i < 1; i++) {
+      const k = 0.35
       const echo = new GhostFigure(this.ghost, this.ghostMaterial, [scaled(this.ghostLastColor, k), scaled(this.ghostIdealColor, k)], false)
       echo.root.name = "GhostTrail" + i
       const et = echo.root.getTransform()

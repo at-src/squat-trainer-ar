@@ -16,10 +16,10 @@ export class GhostReplayScenario extends Scenario {
       sim.rep(42, 1, 1)
       sim.hold(0.5)
       const ghost = findSceneObjectByName("Ghost")
-      // Next rep: the ghost replays rep 1 while the user does rep 2.
+      // Next rep: the ghost follows the user's progress, scaled to rep 1's depth.
       let maxDrop = 0
       let maxFigureDrop = 0
-      sim.rep(30, 1, 1, 0, () => {
+      sim.rep(42, 1, 1, 0, () => {
         maxDrop = Math.max(maxDrop, sim.main.ghostDropCm)
         maxFigureDrop = Math.max(maxFigureDrop, sim.main.ghostStandingHipY - sim.main.ghostHipY)
       })
