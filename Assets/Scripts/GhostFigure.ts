@@ -207,6 +207,22 @@ export class GhostFigure {
     }
   }
 
+  // World positions of both ends of every segment, pushed out by the segment radius (for bounds checks).
+  worldPoints(): vec3[] {
+    const pts: vec3[] = []
+    const s = this.root.getTransform().getWorldScale().x
+    for (let i = 0; i < SEGMENTS.length; i++) {
+      const tr = this.bones[i]
+      const p0 = tr.getWorldPosition()
+      const dir = tr.up
+      const r = SEGMENTS[i].radius * s
+      const p1 = p0.add(dir.uniformScale(SEGMENTS[i].length * s))
+      pts.push(p0.sub(dir.uniformScale(r)), p1.add(dir.uniformScale(r)))
+      pts.push(p0.add(tr.right.uniformScale(r)), p0.sub(tr.right.uniformScale(r)), p1.add(tr.right.uniformScale(r)), p1.sub(tr.right.uniformScale(r)))
+    }
+    return pts
+  }
+
   private angleDiff(a: number, b: number): number {
     let d = a - b
     while (d > Math.PI) d -= 2 * Math.PI

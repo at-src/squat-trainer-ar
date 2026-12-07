@@ -42,12 +42,12 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("Distance of the bar in front of the start position")
   @widget(new SliderWidget(60, 200, 5))
-  barDistanceCm: number = 120
+  barDistanceCm: number = 150
 
   @input
   @hint("Bar width")
   @widget(new SliderWidget(20, 120, 1))
-  barWidthCm: number = 34
+  barWidthCm: number = 42
 
   @input
   @hint("Bar thickness")
@@ -57,22 +57,22 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("Horizontal offset of the HUD and buttons from the bar center (to the right)")
   @widget(new SliderWidget(-30, 30, 0.5))
-  hudOffsetXCm: number = -2
+  hudOffsetXCm: number = -2.5
 
   @input
   @hint("Height of the HUD center relative to the standing head")
   @widget(new SliderWidget(-45, 10, 0.5))
-  hudOffsetYCm: number = -18
+  hudOffsetYCm: number = -14.5
 
   @input
   @hint("Height of the button row relative to the standing head")
   @widget(new SliderWidget(-45, 10, 0.5))
-  buttonsOffsetYCm: number = -6
+  buttonsOffsetYCm: number = -1.5
 
   @input
   @hint("Height of the miniature ghost figure")
   @widget(new SliderWidget(20, 100, 1))
-  ghostHeightCm: number = 36
+  ghostHeightCm: number = 42
 
   @input
   @hint("Gap between the right end of the bar and the ghost platform")
@@ -82,12 +82,12 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("How far the ghost platform sits above the bar")
   @widget(new SliderWidget(-10, 20, 0.5))
-  ghostAboveBarCm: number = 1
+  ghostAboveBarCm: number = 0.5
 
   @input
   @hint("Radius of the glowing platform under the ghost")
   @widget(new SliderWidget(3, 15, 0.5))
-  platformRadiusCm: number = 6
+  platformRadiusCm: number = 7
 
   @input
   @hint("Eye height of a standing user; the ghost's feet sit this far below the calibrated head")
@@ -107,7 +107,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("How far below eye level the start prompt sits")
   @widget(new SliderWidget(0, 60, 1))
-  promptBelowEyeCm: number = 15
+  promptBelowEyeCm: number = 18
   @ui.group_end
 
   @ui.group_start("Look")
@@ -465,6 +465,11 @@ export class SquatTrainerMain extends BaseScriptComponent {
     appendRing(b, vec3.zero(), u, v, up, 0, r * 0.8, scaleColor(this.ghostLastColor, 0.12), scaleColor(this.ghostLastColor, 0.3), 32)
     appendRing(b, vec3.zero(), u, v, up, r * 0.8, r, scaleColor(this.ghostLastColor, 0.9), scaleColor(this.ghostLastColor, 0.5), 32)
     addGlowObject(this.ghost, "GhostPlatform", b, glowMaterial(this.ghostMaterial))
+  }
+
+  // The ghost figure, for tests that pose it and read its bounds.
+  get ghostFigure(): GhostFigure {
+    return this.figure
   }
 
   // Hip height of the ghost in body cm, for tests.

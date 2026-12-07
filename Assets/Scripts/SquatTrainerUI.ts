@@ -74,6 +74,11 @@ export class SquatTrainerUI extends BaseScriptComponent {
 
   @ui.group_start("Layout")
   @input
+  @hint("Scale of the prompt, HUD and buttons; 1 is laid out for 120 cm, 1.25 for 150 cm")
+  @widget(new SliderWidget(0.5, 2, 0.05))
+  uiScale: number = 1.25
+
+  @input
   @hint("Chart bar height in cm per cm of squat depth")
   @widget(new SliderWidget(0.1, 1, 0.05))
   chartScale: number = 0.5
@@ -171,6 +176,10 @@ export class SquatTrainerUI extends BaseScriptComponent {
     this.buildChart()
     this.hudRoot.enabled = false
     this.chartRoot.enabled = false
+    const s = new vec3(this.uiScale, this.uiScale, this.uiScale)
+    this.promptRoot.getTransform().setLocalScale(s)
+    this.hudRoot.getTransform().setLocalScale(s)
+    this.buttonsRoot.getTransform().setLocalScale(s)
     this.createEvent("UpdateEvent").bind(() => this.updateFloats(getDeltaTime()))
   }
 
