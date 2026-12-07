@@ -14,7 +14,7 @@ export const BODY = {
   pelvis: 14,
   torso: 38,
   neck: 7,
-  headR: 11,
+  headR: 9.5,
   upperArm: 30,
   forearm: 27,
   foot: 24,
@@ -47,6 +47,41 @@ const SEGMENTS: SegmentDef[] = [
   {name: "forearmL", length: BODY.forearm, radius: 3.8, z: BODY.shoulderHalfWidth},
   {name: "upperArmR", length: BODY.upperArm, radius: 4.5, z: -BODY.shoulderHalfWidth},
   {name: "forearmR", length: BODY.forearm, radius: 3.8, z: -BODY.shoulderHalfWidth},
+]
+
+// Visible body parts. Each is a tapered capsule bound to one bone, from `from` to `to` along the bone's +Y,
+// radius r0 at the start and r1 at the end, offset by z (left/right) and x (forward). The head is about 1/7.5
+// of the height, shoulders are wider than hips, and the torso is rounded at the chest and the hips.
+interface PartDef {
+  bone: string
+  from: number
+  to: number
+  r0: number
+  r1: number
+  z: number
+  x: number
+}
+
+const PARTS: PartDef[] = [
+  {bone: "pelvis", from: 1, to: 12, r0: 11.5, r1: 10.5, z: 0, x: -1},
+  {bone: "torso", from: 0, to: 18, r0: 10, r1: 12, z: 0, x: 0},
+  {bone: "torso", from: 16, to: 31, r0: 13, r1: 11.5, z: 0, x: 1.5},
+  {bone: "torso", from: 32, to: 32.5, r0: 6, r1: 6, z: 14, x: 0},
+  {bone: "torso", from: 32, to: 32.5, r0: 6, r1: 6, z: -14, x: 0},
+  {bone: "neck", from: 0, to: 7, r0: 4.8, r1: 4.2, z: 0, x: 0},
+  {bone: "head", from: 0, to: 4, r0: 9.5, r1: 9, z: 0, x: 1},
+  {bone: "thighL", from: 0, to: 43, r0: 8, r1: 5.6, z: BODY.hipHalfWidth, x: 0},
+  {bone: "shinL", from: 0, to: 43, r0: 5.4, r1: 3.6, z: BODY.hipHalfWidth, x: 0},
+  {bone: "footL", from: 1, to: 22, r0: 3.2, r1: 3.6, z: BODY.hipHalfWidth, x: 0},
+  {bone: "thighR", from: 0, to: 43, r0: 8, r1: 5.6, z: -BODY.hipHalfWidth, x: 0},
+  {bone: "shinR", from: 0, to: 43, r0: 5.4, r1: 3.6, z: -BODY.hipHalfWidth, x: 0},
+  {bone: "footR", from: 1, to: 22, r0: 3.2, r1: 3.6, z: -BODY.hipHalfWidth, x: 0},
+  {bone: "upperArmL", from: 0, to: 30, r0: 4.8, r1: 3.6, z: BODY.shoulderHalfWidth, x: 0},
+  {bone: "forearmL", from: 0, to: 26, r0: 3.5, r1: 2.6, z: BODY.shoulderHalfWidth, x: 0},
+  {bone: "forearmL", from: 28, to: 34, r0: 3.0, r1: 2.6, z: BODY.shoulderHalfWidth, x: 0},
+  {bone: "upperArmR", from: 0, to: 30, r0: 4.8, r1: 3.6, z: -BODY.shoulderHalfWidth, x: 0},
+  {bone: "forearmR", from: 0, to: 26, r0: 3.5, r1: 2.6, z: -BODY.shoulderHalfWidth, x: 0},
+  {bone: "forearmR", from: 28, to: 34, r0: 3.0, r1: 2.6, z: -BODY.shoulderHalfWidth, x: 0},
 ]
 
 const DEG = Math.PI / 180
@@ -95,7 +130,7 @@ export class GhostFigure {
       names.push(bone.name)
       inverse.push(mat4.identity())
     }
-    for (let i = 0; i < SEGMENTS.length; i++) this.appendCapsule(SEGMENTS[i], i)
+    for (const p of PARTS) this.appendCapsule(p, this.boneIndex[p.bone])
 
     const mat = material.clone()
     mat.mainPass.blendMode = BlendMode.Add
@@ -242,14 +277,17 @@ export class GhostFigure {
   worldPoints(): vec3[] {
     const pts: vec3[] = []
     const s = this.root.getTransform().getWorldScale().x
-    for (let i = 0; i < SEGMENTS.length; i++) {
+    for (const part of PARTS) {
+      const i = this.boneIndex[part.bone]
       const tr = this.bones[i]
-      const p0 = tr.getWorldPosition()
       const dir = tr.up
-      const r = SEGMENTS[i].radius * s
-      const p1 = p0.add(dir.uniformScale(SEGMENTS[i].length * s))
+      const side = tr.right
+      const o = tr.getWorldPosition().add(side.uniformScale(part.x * s))
+      const r = Math.max(part.r0, part.r1) * s
+      const p0 = o.add(dir.uniformScale(part.from * s))
+      const p1 = o.add(dir.uniformScale(part.to * s))
       pts.push(p0.sub(dir.uniformScale(r)), p1.add(dir.uniformScale(r)))
-      pts.push(p0.add(tr.right.uniformScale(r)), p0.sub(tr.right.uniformScale(r)), p1.add(tr.right.uniformScale(r)), p1.sub(tr.right.uniformScale(r)))
+      pts.push(p0.add(side.uniformScale(r)), p0.sub(side.uniformScale(r)), p1.add(side.uniformScale(r)), p1.sub(side.uniformScale(r)))
     }
     return pts
   }
@@ -270,17 +308,20 @@ export class GhostFigure {
   }
 
   // Appends a capsule along local +Y from 0 to length, bound to one bone.
-  private appendCapsule(seg: SegmentDef, bone: number): void {
+  // Appends a tapered capsule for one body part, bound rigidly to its bone: hemisphere of radius r0 at `from`,
+  // hemisphere of radius r1 at `to`, a smooth cone between. Offsets are relative to the bone's own side offset.
+  private appendCapsule(part: PartDef, bone: number): void {
     const base = this.vertexEdge.length
-    const r = seg.radius
+    const ox = part.x
+    const oz = part.z - SEGMENTS[bone].z
     const rows: {y: number; ring: number; ny: number}[] = []
     for (let i = 0; i <= CAP_RINGS; i++) {
       const phi = (-Math.PI / 2) * (1 - i / CAP_RINGS)
-      rows.push({y: Math.sin(phi) * r, ring: Math.cos(phi) * r, ny: Math.sin(phi)})
+      rows.push({y: part.from + Math.sin(phi) * part.r0, ring: Math.cos(phi) * part.r0, ny: Math.sin(phi)})
     }
     for (let i = 0; i <= CAP_RINGS; i++) {
       const phi = (Math.PI / 2) * (i / CAP_RINGS)
-      rows.push({y: seg.length + Math.sin(phi) * r, ring: Math.cos(phi) * r, ny: Math.sin(phi)})
+      rows.push({y: part.to + Math.sin(phi) * part.r1, ring: Math.cos(phi) * part.r1, ny: Math.sin(phi)})
     }
     const boneData = bone + 0.999
     for (const row of rows) {
@@ -291,7 +332,7 @@ export class GhostFigure {
         const sz = Math.sin(th)
         const nx = cx * nr
         const nz = sz * nr
-        this.vertexData.push(cx * row.ring, row.y, sz * row.ring, nx, row.ny, nz, 0, 0, 0, 0, boneData, 0, 0, 0)
+        this.vertexData.push(ox + cx * row.ring, row.y, oz + sz * row.ring, nx, row.ny, nz, 0, 0, 0, 0, boneData, 0, 0, 0)
         this.vertexEdge.push(1 - Math.abs(nz))
       }
     }
