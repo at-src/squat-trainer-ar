@@ -13,7 +13,6 @@ export class GhostReplayScenario extends Scenario {
       sim.calibrate()
       if (sim.main.ghostMode !== "last") sim.main.toggleGhost()
       sim.rep(42, 1, 1)
-      const figure = findSceneObjectByName("GhostFigure")
       const ghost = findSceneObjectByName("Ghost")
       let maxDrop = 0
       let maxFigureDrop = 0
@@ -22,7 +21,7 @@ export class GhostReplayScenario extends Scenario {
       while (getTime() - start < 4) {
         await nextFrame()
         maxDrop = Math.max(maxDrop, sim.main.ghostDropCm)
-        maxFigureDrop = Math.max(maxFigureDrop, -figure.getTransform().getLocalPosition().y)
+        maxFigureDrop = Math.max(maxFigureDrop, sim.main.ghostStandingHipY - sim.main.ghostHipY)
         if (maxDrop > 30 && sim.main.ghostDropCm < 1) sawZero = true
       }
       const g = ghost.getTransform().getWorldPosition()

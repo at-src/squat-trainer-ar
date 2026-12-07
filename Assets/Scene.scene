@@ -7,7 +7,7 @@
     - !<own> 7c4459a6-b7c8-4a9b-9740-c5819ed83ad1
     - !<own> 12562bd6-eae4-43f4-ac4f-e9cd030772db
     - !<own> 7852b8cf-2804-4156-8024-8f6ddf375139
-    - !<own> 9c3fb910-c8ee-4820-a047-43f5e7bbf9ca
+    - !<own> 4af1e91a-72a4-45e4-b8a2-5937624c5d35
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -530,22 +530,6 @@
     []
   Components:
     []
-- !<ScriptComponent/1cea4197-43ba-44e0-a28b-94fe109c9c79>
-  PrefabRemaps:
-    []
-  Name: MessagingBridge
-  Enabled: true
-  ScriptAsset: !<reference> 9aa407db-2872-4afc-a162-cf7faf2a0f29
-  ScriptInputsDefault:
-    {}
-  ScriptTypesDefault:
-    {}
-  ScriptInputs:
-    "":
-      {}
-  ScriptTypes:
-    "":
-      {}
 - !<RenderMeshVisual/1f969daa-5809-4500-b314-98d91ccba131>
   PrefabRemaps:
     []
@@ -976,6 +960,21 @@
     - !<own> 8fe2a532-9bf3-4cde-b598-04ce5470718d
   Components:
     []
+- !<SceneObject/4af1e91a-72a4-45e4-b8a2-5937624c5d35>
+  PrefabRemaps:
+    []
+  Name: LEAF Plugin Bridge
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 7a4a2a06-c579-46ec-8bc3-b0ea36cae95f
 - !<SceneObject/4c195c04-c397-454e-bd08-3485f37d84fe>
   PrefabRemaps:
     []
@@ -1397,6 +1396,22 @@
     []
   Components:
     - !<own> 6538cfa7-7429-477b-a0f5-1c898d715ae6
+- !<ScriptComponent/7a4a2a06-c579-46ec-8bc3-b0ea36cae95f>
+  PrefabRemaps:
+    []
+  Name: MessagingBridge
+  Enabled: true
+  ScriptAsset: !<reference> 9aa407db-2872-4afc-a162-cf7faf2a0f29
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/7aa85bd8-d423-42cd-b190-473711e94929>
   PrefabRemaps:
     []
@@ -1730,21 +1745,6 @@
     - !<own> 0cffb60e-73f6-43c5-bb4f-286d39e0f1f6
   Components:
     []
-- !<SceneObject/9c3fb910-c8ee-4820-a047-43f5e7bbf9ca>
-  PrefabRemaps:
-    []
-  Name: LEAF Plugin Bridge
-  Enabled: true
-  Layers: 1
-  LocalTransform: !<TransformEntity>
-    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
-    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
-    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
-    HasSegmentScaleCompensation: false
-  Children:
-    []
-  Components:
-    - !<own> 1cea4197-43ba-44e0-a28b-94fe109c9c79
 - !<ScriptComponent/9ca8bf6a-28e9-4f4c-ac5d-5d4f9a41debd>
   PrefabRemaps:
     []
@@ -2770,12 +2770,15 @@
     barWidthCm: true
     barThicknessCm: true
     ghostSideCm: true
+    ghostEyeHeightCm: true
     chartDistanceCm: true
     chartBelowHeadCm: true
     promptBelowEyeCm: true
     barColor: true
     barReachedColor: true
-    ghostColor: true
+    ghostLastColor: true
+    ghostIdealColor: true
+    ghostFacesLeft: true
     minTargetCm: true
     maxTargetCm: true
     confirmSeconds: true
@@ -2788,16 +2791,20 @@
       targetBar: !<reference.SceneObject> 8d46880f-56b2-4b73-b2d7-01f293e75040
       ghost: !<reference.SceneObject> 86bc3156-d3bb-42a1-8ef7-954676f2cfac
       baseMaterial: !<reference.Material> af920ec5-b98c-44d0-bf1b-1501385ef18d
+      ghostMaterial: !<reference.Material> 70d03593-c7b4-410a-ae5c-75cb82ee32dc
       barDistanceCm: !<float> 120.000000
       barWidthCm: !<float> 60.000000
       barThicknessCm: !<float> 4.000000
       ghostSideCm: !<float> 80.000000
+      ghostEyeHeightCm: !<float> 165.000000
       chartDistanceCm: !<float> 150.000000
       chartBelowHeadCm: !<float> 30.000000
       promptBelowEyeCm: !<float> 15.000000
       barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
       barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
-      ghostColor: !<Vec4> {x: 0.350000, y: 0.450000, z: 0.600000, w: 0.500000}
+      ghostLastColor: !<Vec4> {x: 0.200000, y: 0.900000, z: 1.000000, w: 1.000000}
+      ghostIdealColor: !<Vec4> {x: 0.300000, y: 1.000000, z: 0.450000, w: 1.000000}
+      ghostFacesLeft: true
       minTargetCm: !<float> 10.000000
       maxTargetCm: !<float> 80.000000
       confirmSeconds: 1.500000

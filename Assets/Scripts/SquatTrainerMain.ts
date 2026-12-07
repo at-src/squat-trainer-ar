@@ -1,7 +1,8 @@
 import {Interactable} from "SpectaclesInteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
 import {RepTracker, RepRecord, HeadSample, TracePoint, describeSet, idealRepTrace, sampleTrace, traceDuration} from "./RepTracker"
 import {SquatTrainerUI, ChartRep} from "./SquatTrainerUI"
-import {buildBox, buildSphere, addMeshObject} from "./MeshShapes"
+import {buildBox} from "./MeshShapes"
+import {GhostFigure, STANDING_HIP_Y} from "./GhostFigure"
 
 export type GhostMode = "last" | "ideal"
 
@@ -27,8 +28,12 @@ export class SquatTrainerMain extends BaseScriptComponent {
   ghost: SceneObject
 
   @input
-  @hint("Unlit material cloned for the bar and ghost")
+  @hint("Unlit material cloned for the bar")
   baseMaterial: Material
+
+  @input
+  @hint("Vertex color material cloned for the ghost (drawn additive)")
+  ghostMaterial: Material
   @ui.group_end
 
   @ui.group_start("Layout (cm)")
@@ -51,6 +56,11 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @hint("Ghost distance to the side of the start position")
   @widget(new SliderWidget(30, 200, 5))
   ghostSideCm: number = 80
+
+  @input
+  @hint("Eye height of a standing user; the ghost's feet sit this far below the calibrated head")
+  @widget(new SliderWidget(120, 200, 1))
+  ghostEyeHeightCm: number = 165
 
   @input
   @hint("Distance of the summary chart in front of the start position")
@@ -80,9 +90,18 @@ export class SquatTrainerMain extends BaseScriptComponent {
   barReachedColor: vec4 = new vec4(0.35, 1, 0.45, 1)
 
   @input
-  @hint("Ghost color; dim colors read as see-through on the additive display")
+  @hint("Ghost tint when replaying the last rep")
   @widget(new ColorWidget())
-  ghostColor: vec4 = new vec4(0.35, 0.45, 0.6, 0.5)
+  ghostLastColor: vec4 = new vec4(0.2, 0.9, 1, 1)
+
+  @input
+  @hint("Ghost tint when showing the ideal rep")
+  @widget(new ColorWidget())
+  ghostIdealColor: vec4 = new vec4(0.3, 1, 0.45, 1)
+
+  @input
+  @hint("Turn the side-on ghost to face toward the bar (left) instead of away")
+  ghostFacesLeft: boolean = true
 
   @input
   @hint("Smallest target depth the bar can be dragged to")
@@ -118,6 +137,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private confirmUntil = -1
   private ghostClock = 0
   private ghostPauseS = 1
+  private figure: GhostFigure
 
   onAwake(): void {
     this.buildBar()
@@ -166,6 +186,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.ghostMode = this.ghostMode === "last" ? "ideal" : "last"
     this.ui.setGhostLabel(this.ghostMode === "last" ? "Ghost: Last rep" : "Ghost: Ideal")
     this.ghostClock = 0
+    this.figure.setTint(this.ghostMode === "last" ? this.ghostLastColor : this.ghostIdealColor)
   }
 
   // Sets the target depth and moves the bar to match.
@@ -266,7 +287,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.anchor = new vec3(this.anchor.x, standing, this.anchor.z)
     this.layoutAroundBar()
     const g = this.anchor.add(this.right.uniformScale(this.ghostSideCm))
-    this.ghost.getTransform().setWorldPosition(new vec3(g.x, standing, g.z))
+    this.ghost.getTransform().setWorldPosition(new vec3(g.x, standing - this.ghostEyeHeightCm, g.z))
     this.ghost.getTransform().setWorldRotation(this.faceUser)
   }
 
@@ -324,8 +345,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
       if (this.ghostClock > dur + this.ghostPauseS) this.ghostClock = 0
       this.ghostDropCm = this.ghostClock > dur ? 0 : Math.max(0, sampleTrace(trace, this.ghostClock))
     }
-    const figure = this.ghost.getChild(0)
-    figure.getTransform().setLocalPosition(new vec3(0, -this.ghostDropCm, 0))
+    this.figure.setDepth(this.ghostDropCm)
   }
 
   private setSetVisible(visible: boolean): void {
@@ -357,14 +377,17 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.barInteractable.onDragEnd.add((e) => this.onBarDrag(null, "end"))
   }
 
-  // Builds a simple figure: head sphere at the root origin, torso and legs below.
+  // Builds the side-on human ghost under the ghost root; its feet sit at the root origin.
   private buildGhost(): void {
-    const figure = global.scene.createSceneObject("GhostFigure")
-    figure.setParent(this.ghost)
-    addMeshObject(figure, "GhostHead", buildSphere(10), this.baseMaterial, this.ghostColor)
-    const torso = addMeshObject(figure, "GhostTorso", buildBox(30, 55, 16), this.baseMaterial, this.ghostColor)
-    torso.obj.getTransform().setLocalPosition(new vec3(0, -45, 0))
-    const legs = addMeshObject(figure, "GhostLegs", buildBox(26, 70, 14), this.baseMaterial, this.ghostColor)
-    legs.obj.getTransform().setLocalPosition(new vec3(0, -110, 0))
+    this.figure = new GhostFigure(this.ghost, this.ghostMaterial, this.ghostLastColor)
+    if (this.ghostFacesLeft) this.figure.root.getTransform().setLocalRotation(quat.angleAxis(Math.PI, vec3.up()))
   }
-}
+
+  // Hip height of the ghost in body cm, for tests.
+  get ghostHipY(): number {
+    return this.figure.pose.hipY
+  }
+
+  get ghostStandingHipY(): number {
+    return STANDING_HIP_Y
+  }}
