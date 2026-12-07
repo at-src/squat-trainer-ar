@@ -18,12 +18,14 @@ export class SquatSim {
     this.base = head ? head.getTransform().getWorldPosition() : new vec3(0, 160, 0)
   }
 
-  // Starts a set and stands still at the base height until calibration completes.
+  // Starts a set, stands still at the base height until calibration completes, then waits out the 3-2-1-GO countdown.
   calibrate(): void {
     this.t = 0
     this.main.startSet()
     this.hold(2.3)
     if (this.main.tracker.phase !== "standing") throw new Error("Calibration did not finish, phase " + this.main.tracker.phase)
+    this.hold(3.3)
+    if (this.main.isCountingDown || !this.main.isSetRunning) throw new Error("Countdown did not finish")
   }
 
   // Holds the head at the base position for the given seconds.
@@ -62,16 +64,18 @@ export class SquatSim {
     this.main.feedSample(this.t, new vec3(this.base.x, this.base.y - dropCm, this.base.z - forwardCm))
   }
 
-  // Returns live head input to the camera and starts a fresh set.
+  // Returns live head input to the camera and starts a fresh squat set.
   release(): void {
+    if (this.main.exercise !== "squat") this.main.selectExercise("squat")
     this.main.setTargetDepth(40)
     this.main.setSimulated(false)
     this.main.startSet()
   }
 }
 
+// Text of a Text object, lower-cased (the UI shows labels in caps).
 export function textOf(name: string): string {
   const o = findSceneObjectByName(name)
   if (!o) throw new Error("Text object not found: " + name)
-  return (o.getComponent("Component.Text") as Text).text
+  return (o.getComponent("Component.Text") as Text).text.toLowerCase()
 }

@@ -49,24 +49,22 @@ export class GhostInViewScenario extends Scenario {
           }
         }
       }
-      // Bar, HUD panel, buttons and gauge: corners of each rectangle at both eye heights.
-      const rects: {name: string; w: number; h: number}[] = [
-        {name: "TargetBar", w: sim.main.barWidthCm, h: sim.main.barThicknessCm},
-        {name: "HudBackPlate", w: 40, h: 17},
-        {name: "ButtonsBackPlate", w: 42, h: 6.4},
-        {name: "GaugeTrack", w: 3, h: 34},
+      // Target line and workout panel: corners at both eye heights. The panel is curved, so its real corner points are used.
+      const t0 = findSceneObjectByName("TargetBar").getTransform()
+      const lineCorners: vec3[] = []
+      const c0 = t0.getWorldPosition()
+      const rx = t0.right.uniformScale(sim.main.barWidthCm / 2)
+      const uy = t0.up.uniformScale(sim.main.barThicknessCm / 2)
+      for (const p of [c0.add(rx).add(uy), c0.add(rx).sub(uy), c0.sub(rx).add(uy), c0.sub(rx).sub(uy)]) lineCorners.push(p)
+      const rects: {name: string; pts: vec3[]}[] = [
+        {name: "TargetBar", pts: lineCorners},
+        {name: "WorkoutPanel", pts: sim.main.workoutPanelCorners()},
       ]
       for (const eyeDrop of [0, 42]) {
         for (const r of rects) {
-          const so = findSceneObjectByName(r.name)
-          const t = so.getTransform()
-          const s = t.getWorldScale().x
-          const c0 = t.getWorldPosition()
-          const rx = t.right.uniformScale((r.w / 2) * s)
-          const uy = t.up.uniformScale((r.h / 2) * s)
           let ok = true
           let ys = ""
-          for (const p of [c0.add(rx).add(uy), c0.add(rx).sub(uy), c0.sub(rx).add(uy), c0.sub(rx).sub(uy)]) {
+          for (const p of r.pts) {
             const q = project(cam, p, eyeDrop)
             ys += " (" + q.x.toFixed(2) + "," + q.y.toFixed(2) + ")"
             if (q.x < marginX || q.x > 1 - marginX || q.y < marginTop || q.y > 1 - marginBottom) ok = false
