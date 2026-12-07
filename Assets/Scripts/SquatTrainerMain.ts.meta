@@ -124,7 +124,7 @@
     - '// @input float platformRadiusCm = 7 {"hint":"Radius of the glowing platform under the ghost", "widget":"slider", "min":3, "max":15, "step":0.5}'
     - "// @input float ghostEyeHeightCm = 165 {\"hint\":\"Eye height of a standing user; the ghost's feet sit this far below the calibrated head\", \"widget\":\"slider\", \"min\":120, \"max\":200, \"step\":1}"
     - '// @input float chartDistanceCm = 150 {"hint":"Distance of the summary chart in front of the start position", "widget":"slider", "min":80, "max":250, "step":5}'
-    - '// @input float chartBelowHeadCm = 30 {"hint":"How far below standing head height the chart center sits (chest height)", "widget":"slider", "min":0, "max":80, "step":1}'
+    - '// @input float chartBelowHeadCm = 29.5 {"hint":"How far below standing head height the chart center sits (chest height)", "widget":"slider", "min":0, "max":80, "step":1}'
     - '// @input float promptBelowEyeCm = 18 {"hint":"How far below eye level the start prompt sits", "widget":"slider", "min":0, "max":60, "step":1}'
     - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Look"}'
