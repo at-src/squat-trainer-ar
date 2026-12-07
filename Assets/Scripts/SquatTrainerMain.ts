@@ -4,6 +4,7 @@ import {SquatTrainerUI, ChartRep} from "./SquatTrainerUI"
 import {buildBox} from "./MeshShapes"
 import {GhostFigure, STANDING_HIP_Y} from "./GhostFigure"
 import {newColorBuilder, appendRing, glowMaterial, addGlowObject, scaleColor} from "./GlowShapes"
+import {FeedbackFx} from "./FeedbackFx"
 
 export type GhostMode = "last" | "ideal"
 
@@ -113,12 +114,22 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("Bar color before the target is reached")
   @widget(new ColorWidget())
-  barColor: vec4 = new vec4(0.55, 0.8, 1, 1)
+  barColor: vec4 = new vec4(0.25, 0.9, 0.85, 1)
 
   @input
   @hint("Bar color once the target depth is reached")
   @widget(new ColorWidget())
   barReachedColor: vec4 = new vec4(0.35, 1, 0.45, 1)
+
+  @input
+  @hint("Color of the shallow-rep pulse on the bar")
+  @widget(new ColorWidget())
+  shallowColor: vec4 = new vec4(1, 0.6, 0.2, 1)
+
+  @input
+  @hint("Color of the glowing ring on the floor where the user stood at calibration")
+  @widget(new ColorWidget())
+  floorRingColor: vec4 = new vec4(0.25, 0.9, 0.85, 1)
 
   @input
   @hint("Ghost tint when replaying the last rep")
@@ -169,10 +180,12 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private ghostClock = 0
   private ghostPauseS = 1
   private figure: GhostFigure
+  private fx: FeedbackFx
 
   onAwake(): void {
     this.buildBar()
     this.buildGhost()
+    this.fx = new FeedbackFx(this.sceneObject, this.targetBar, this.barMaterial, this.baseMaterial, this.ghostMaterial, this.barWidthCm, this.floorRingColor)
     this.targetBar.enabled = false
     this.ghost.enabled = false
     this.createEvent("OnStartEvent").bind(() => this.onStart())
@@ -200,7 +213,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.setSetVisible(false)
     this.ui.setStartLabel("Recalibrate")
     this.ui.setRepCount(0)
-    this.ui.setLastDepth("Squat down to the bar")
+    this.ui.setHistory([])
+    this.ui.setGauge(0, false)
+    this.ui.setLastDepth("Squat to the bar")
     this.ui.setStatus("", false)
     this.placeStartUi()
     this.ui.showPrompt("Stand tall for 2 seconds", false)
@@ -242,6 +257,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     }
     if (this.tracker.phase === "calibrating") this.placeStartUi()
     this.updateGhost(getDeltaTime())
+    this.fx.update(getDeltaTime())
     if (this.confirmUntil >= 0 && getTime() >= this.confirmUntil) {
       this.confirmUntil = -1
       this.ui.hidePrompt()
@@ -261,6 +277,10 @@ export class SquatTrainerMain extends BaseScriptComponent {
       else this.ui.setStatus("depth " + Math.round(drop) + " cm", false)
     }
     this.setBarGreen(this.tracker.targetReached)
+    if (this.tracker.phase === "inRep" || this.tracker.phase === "standing") {
+      const drop = Math.max(0, this.tracker.currentDropCm)
+      this.ui.setGauge(drop, drop >= this.tracker.targetCm || (this.tracker.phase === "inRep" && this.tracker.targetReached))
+    }
   }
 
   private onCalibrated(): void {
@@ -269,11 +289,20 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.confirmUntil = getTime() + this.confirmSeconds
     this.setSetVisible(true)
     this.ghostClock = 0
+    this.fx.placeFloorRing(new vec3(this.anchor.x, this.tracker.standingHeightCm - this.ghostEyeHeightCm, this.anchor.z))
   }
 
   private onRepEnded(rep: RepRecord): void {
     this.ui.setRepCount(rep.index)
+    this.ui.setHistory(this.tracker.reps.map((r) => r.shallow))
     this.ui.setLastDepth("Last rep " + Math.round(rep.depthCm) + " cm")
+    if (rep.shallow) {
+      this.ui.showFloat("Too shallow, " + Math.max(1, Math.round(rep.targetCm - rep.depthCm)) + " cm short", false)
+      this.fx.play(false, this.shallowColor)
+    } else {
+      this.ui.showFloat("Good depth " + Math.round(rep.depthCm) + " cm", true)
+      this.fx.play(true, this.barReachedColor)
+    }
     if (rep.leaning) this.ui.setStatus(rep.shallow ? "leaning, too shallow" : "leaning", true)
     else if (rep.shallow) this.ui.setStatus("too shallow", true)
     else this.ui.setStatus("good depth", false)
@@ -399,7 +428,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private setBarGreen(green: boolean): void {
     if (green === this.barIsGreen) return
     this.barIsGreen = green
-    this.barMaterial.mainPass.baseColor = green ? this.barReachedColor : this.barColor
+    this.fx.setBarRest(green ? this.barReachedColor : this.barColor)
   }
 
   private buildBar(): void {

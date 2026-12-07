@@ -21,7 +21,7 @@ export class ShallowRepScenario extends Scenario {
       expect(reps[0].depthCm).toBeCloseTo(28, 0)
       expect(reps[0].shallow).toBe(true)
       expect(textOf("StatusText")).toBe("too shallow")
-      expect(textOf("RepCountText")).toBe("Rep 1")
+      expect(textOf("RepCountText")).toBe("1")
       expect(everGreen).toBe(false)
     } finally {
       sim.release()

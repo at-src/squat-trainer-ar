@@ -38,6 +38,7 @@
     chartBelowHeadCm: false
     chartDistanceCm: false
     confirmSeconds: false
+    floorRingColor: false
     ghost: false
     ghostAboveBarCm: false
     ghostEyeHeightCm: false
@@ -54,6 +55,7 @@
     minTargetCm: false
     platformRadiusCm: false
     promptBelowEyeCm: false
+    shallowColor: false
     targetBar: false
     ui: false
   ScriptTypesHidden:
@@ -87,6 +89,8 @@
       promptBelowEyeCm: !<float> 15.000000
       barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
       barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
+      shallowColor: !<Vec4> {x: 1.000000, y: 0.600000, z: 0.200000, w: 1.000000}
+      floorRingColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
       ghostLastColor: !<Vec4> {x: 0.200000, y: 0.900000, z: 1.000000, w: 1.000000}
       ghostIdealColor: !<Vec4> {x: 0.300000, y: 1.000000, z: 0.450000, w: 1.000000}
       ghostFacesLeft: true
@@ -112,11 +116,11 @@
     - '// @input float barWidthCm = 34 {"hint":"Bar width", "widget":"slider", "min":20, "max":120, "step":1}'
     - '// @input float barThicknessCm = 4 {"hint":"Bar thickness", "widget":"slider", "min":1, "max":10, "step":0.5}'
     - '// @input float hudOffsetXCm = -2 {"hint":"Horizontal offset of the HUD and buttons from the bar center (to the right)", "widget":"slider", "min":-30, "max":30, "step":0.5}'
-    - '// @input float hudOffsetYCm = -16 {"hint":"Height of the HUD center relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
-    - '// @input float buttonsOffsetYCm = -1 {"hint":"Height of the button row relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
-    - '// @input float ghostHeightCm = 42 {"hint":"Height of the miniature ghost figure", "widget":"slider", "min":20, "max":100, "step":1}'
+    - '// @input float hudOffsetYCm = -18 {"hint":"Height of the HUD center relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
+    - '// @input float buttonsOffsetYCm = -6 {"hint":"Height of the button row relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
+    - '// @input float ghostHeightCm = 36 {"hint":"Height of the miniature ghost figure", "widget":"slider", "min":20, "max":100, "step":1}'
     - '// @input float ghostGapCm = 2 {"hint":"Gap between the right end of the bar and the ghost platform", "widget":"slider", "min":0, "max":20, "step":0.5}'
-    - '// @input float ghostAboveBarCm = 2 {"hint":"How far the ghost platform sits above the bar", "widget":"slider", "min":-10, "max":20, "step":0.5}'
+    - '// @input float ghostAboveBarCm = 1 {"hint":"How far the ghost platform sits above the bar", "widget":"slider", "min":-10, "max":20, "step":0.5}'
     - '// @input float platformRadiusCm = 6 {"hint":"Radius of the glowing platform under the ghost", "widget":"slider", "min":3, "max":15, "step":0.5}'
     - "// @input float ghostEyeHeightCm = 165 {\"hint\":\"Eye height of a standing user; the ghost's feet sit this far below the calibrated head\", \"widget\":\"slider\", \"min\":120, \"max\":200, \"step\":1}"
     - '// @input float chartDistanceCm = 150 {"hint":"Distance of the summary chart in front of the start position", "widget":"slider", "min":80, "max":250, "step":5}'
@@ -124,8 +128,10 @@
     - '// @input float promptBelowEyeCm = 15 {"hint":"How far below eye level the start prompt sits", "widget":"slider", "min":0, "max":60, "step":1}'
     - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Look"}'
-    - '// @input vec4 barColor = {0.55,0.8,1,1} {"hint":"Bar color before the target is reached", "widget":"color"}'
+    - '// @input vec4 barColor = {0.25,0.9,0.85,1} {"hint":"Bar color before the target is reached", "widget":"color"}'
     - '// @input vec4 barReachedColor = {0.35,1,0.45,1} {"hint":"Bar color once the target depth is reached", "widget":"color"}'
+    - '// @input vec4 shallowColor = {1,0.6,0.2,1} {"hint":"Color of the shallow-rep pulse on the bar", "widget":"color"}'
+    - '// @input vec4 floorRingColor = {0.25,0.9,0.85,1} {"hint":"Color of the glowing ring on the floor where the user stood at calibration", "widget":"color"}'
     - '// @input vec4 ghostLastColor = {0.2,0.9,1,1} {"hint":"Ghost tint when replaying the last rep", "widget":"color"}'
     - '// @input vec4 ghostIdealColor = {0.3,1,0.45,1} {"hint":"Ghost tint when showing the ideal rep", "widget":"color"}'
     - '// @input bool ghostFacesLeft = true {"hint":"Turn the side-on ghost to face toward the bar (left) instead of away"}'

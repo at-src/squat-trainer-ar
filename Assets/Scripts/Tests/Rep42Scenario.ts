@@ -16,7 +16,7 @@ export class Rep42Scenario extends Scenario {
       print("[criterion-1] reps=" + reps.length + " depth=" + reps[0].depthCm.toFixed(1) + " count='" + textOf("RepCountText") + "' depth='" + textOf("LastDepthText") + "' green=" + sim.main.barIsGreen)
       expect(reps.length).toBe(1)
       expect(reps[0].depthCm).toBeCloseTo(42, 0)
-      expect(textOf("RepCountText")).toBe("Rep 1")
+      expect(textOf("RepCountText")).toBe("1")
       expect(textOf("LastDepthText").includes("42 cm")).toBe(true)
       expect(sim.main.barIsGreen).toBe(true)
     } finally {

@@ -720,22 +720,30 @@
   ScriptAsset: !<reference> 9d058832-d42a-49da-ac85-7ca949558805
   ScriptInputsDefault:
     textColor: true
-    warnColor: true
-    goodColor: true
-    chartBarColor: true
+    tealColor: true
     chartScale: true
-    chartWidthCm: true
+    gaugeMaxCm: true
+    gaugeHeightCm: true
+    gaugeOffset: true
+    floatSeconds: true
+    floatRiseCm: true
   ScriptTypesDefault:
     {}
   ScriptInputs:
     "":
       textColor: !<Vec4> {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
-      warnColor: !<Vec4> {x: 1.000000, y: 0.750000, z: 0.350000, w: 1.000000}
-      goodColor: !<Vec4> {x: 0.450000, y: 0.950000, z: 0.550000, w: 1.000000}
-      chartBarColor: !<Vec4> {x: 0.450000, y: 0.800000, z: 1.000000, w: 1.000000}
+      tealColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
+      warnColor: !<Vec4> {x: 1.000000, y: 0.600000, z: 0.200000, w: 1.000000}
+      goodColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.550000, w: 1.000000}
       chartScale: 0.500000
-      chartWidthCm: !<float> 70.000000
+      chartWidthCm: !<float> 64.000000
+      gaugeMaxCm: !<float> 55.000000
+      gaugeHeightCm: !<float> 34.000000
+      gaugeOffset: !<Vec2> {x: -25.000000, y: 8.000000}
+      floatSeconds: 1.400000
+      floatRiseCm: !<float> 8.000000
       chartMaterial: !<reference.Material> af920ec5-b98c-44d0-bf1b-1501385ef18d
+      glowSourceMaterial: !<reference.Material> 70d03593-c7b4-410a-ae5c-75cb82ee32dc
   ScriptTypes:
     "":
       {}
@@ -2767,15 +2775,17 @@
   ScriptAsset: !<reference> 244ddb0b-229c-40d9-8114-10fccc440e91
   ScriptInputsDefault:
     barDistanceCm: true
-    barWidthCm: true
     barThicknessCm: true
-    ghostSideCm: true
+    hudOffsetXCm: true
+    ghostGapCm: true
+    platformRadiusCm: true
     ghostEyeHeightCm: true
     chartDistanceCm: true
     chartBelowHeadCm: true
     promptBelowEyeCm: true
-    barColor: true
     barReachedColor: true
+    shallowColor: true
+    floorRingColor: true
     ghostLastColor: true
     ghostIdealColor: true
     ghostFacesLeft: true
@@ -2793,15 +2803,23 @@
       baseMaterial: !<reference.Material> af920ec5-b98c-44d0-bf1b-1501385ef18d
       ghostMaterial: !<reference.Material> 70d03593-c7b4-410a-ae5c-75cb82ee32dc
       barDistanceCm: !<float> 120.000000
-      barWidthCm: !<float> 60.000000
+      barWidthCm: !<float> 34.000000
       barThicknessCm: !<float> 4.000000
-      ghostSideCm: !<float> 80.000000
+      hudOffsetXCm: !<float> -2.000000
+      hudOffsetYCm: !<float> -18.000000
+      buttonsOffsetYCm: !<float> -6.000000
+      ghostHeightCm: !<float> 36.000000
+      ghostGapCm: !<float> 2.000000
+      ghostAboveBarCm: !<float> 1.000000
+      platformRadiusCm: !<float> 6.000000
       ghostEyeHeightCm: !<float> 165.000000
       chartDistanceCm: !<float> 150.000000
       chartBelowHeadCm: !<float> 30.000000
       promptBelowEyeCm: !<float> 15.000000
-      barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
+      barColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
       barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
+      shallowColor: !<Vec4> {x: 1.000000, y: 0.600000, z: 0.200000, w: 1.000000}
+      floorRingColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
       ghostLastColor: !<Vec4> {x: 0.200000, y: 0.900000, z: 1.000000, w: 1.000000}
       ghostIdealColor: !<Vec4> {x: 0.300000, y: 1.000000, z: 0.450000, w: 1.000000}
       ghostFacesLeft: true
