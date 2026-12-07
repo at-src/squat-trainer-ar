@@ -28,16 +28,12 @@
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
-    barColor: false
     barDistanceCm: false
-    barReachedColor: false
     barThicknessCm: false
     barWidthCm: false
     baseMaterial: false
-    buttonsOffsetYCm: false
     chartBelowHeadCm: false
     chartDistanceCm: false
-    confirmSeconds: false
     floorRingColor: false
     ghost: false
     ghostAboveBarCm: false
@@ -51,11 +47,11 @@
     head: false
     hudOffsetXCm: false
     hudOffsetYCm: false
+    lungeTargetCm: false
     maxTargetCm: false
     minTargetCm: false
     platformRadiusCm: false
     promptBelowEyeCm: false
-    shallowColor: false
     targetBar: false
     ui: false
   ScriptTypesHidden:
@@ -78,7 +74,6 @@
       barThicknessCm: !<float> 4.000000
       hudOffsetXCm: !<float> -2.000000
       hudOffsetYCm: !<float> -16.000000
-      buttonsOffsetYCm: !<float> -1.000000
       ghostHeightCm: !<float> 45.000000
       ghostGapCm: !<float> 2.000000
       ghostAboveBarCm: !<float> 2.000000
@@ -87,55 +82,48 @@
       chartDistanceCm: !<float> 150.000000
       chartBelowHeadCm: !<float> 30.000000
       promptBelowEyeCm: !<float> 15.000000
-      barColor: !<Vec4> {x: 0.550000, y: 0.800000, z: 1.000000, w: 1.000000}
-      barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
-      shallowColor: !<Vec4> {x: 1.000000, y: 0.600000, z: 0.200000, w: 1.000000}
       floorRingColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
       ghostLastColor: !<Vec4> {x: 0.200000, y: 0.900000, z: 1.000000, w: 1.000000}
       ghostIdealColor: !<Vec4> {x: 0.300000, y: 1.000000, z: 0.450000, w: 1.000000}
       ghostFacesLeft: true
       minTargetCm: !<float> 10.000000
       maxTargetCm: !<float> 80.000000
-      confirmSeconds: 1.500000
+      lungeTargetCm: !<float> 30.000000
   ScriptTypes:
     -
       {}
   InputLines:
-    - '// @ui {"widget":"label", "label":"Squat Trainer: reads head height, counts reps, drives bar, ghost and chart"}'
+    - '// @ui {"widget":"label", "label":"Squat Trainer: reads head height, runs squat, wall sit and lunge sets, drives the target line, ghost and summary"}'
     - '// @ui {"widget":"separator"}'
     - '// @ui {"widget":"group_start", "label":"Scene"}'
     - "// @input SceneObject head {\"hint\":\"Object whose world position is the user's head (the camera)\"}"
-    - '// @input AssignableType_1 ui {"hint":"UI module with prompt, rep HUD, buttons and chart"}'
-    - '// @input SceneObject targetBar {"hint":"Target bar object; the bar mesh and drag handle are built on it"}'
-    - '// @input SceneObject ghost {"hint":"Ghost root object; the see-through figure is built under it"}'
-    - '// @input Asset.Material baseMaterial {"hint":"Unlit material cloned for the bar"}'
-    - '// @input Asset.Material ghostMaterial {"hint":"Vertex color material cloned for the ghost (drawn additive)"}'
+    - '// @input AssignableType_1 ui {"hint":"UI module with start panel, countdown, workout panel and summary"}'
+    - '// @input SceneObject targetBar {"hint":"Target line object; the neon line and drag handle are built on it"}'
+    - '// @input SceneObject ghost {"hint":"Ghost root object; the hologram figure is built under it"}'
+    - '// @input Asset.Material baseMaterial {"hint":"Unlit material (kept for compatibility; not used by the neon look)"}'
+    - '// @input Asset.Material ghostMaterial {"hint":"Vertex color material cloned for the ghost, line and effects (drawn additive)"}'
     - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Layout (cm)"}'
-    - '// @input float barDistanceCm = 150 {"hint":"Distance of the bar in front of the start position", "widget":"slider", "min":60, "max":200, "step":5}'
-    - '// @input float barWidthCm = 42 {"hint":"Bar width", "widget":"slider", "min":20, "max":120, "step":1}'
-    - '// @input float barThicknessCm = 4 {"hint":"Bar thickness", "widget":"slider", "min":1, "max":10, "step":0.5}'
-    - '// @input float hudOffsetXCm = -2.5 {"hint":"Horizontal offset of the HUD and buttons from the bar center (to the right)", "widget":"slider", "min":-30, "max":30, "step":0.5}'
-    - '// @input float hudOffsetYCm = -14.5 {"hint":"Height of the HUD center relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
-    - '// @input float buttonsOffsetYCm = -1.5 {"hint":"Height of the button row relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
-    - '// @input float ghostHeightCm = 42 {"hint":"Height of the miniature ghost figure", "widget":"slider", "min":20, "max":100, "step":1}'
-    - '// @input float ghostGapCm = 2 {"hint":"Gap between the right end of the bar and the ghost platform", "widget":"slider", "min":0, "max":20, "step":0.5}'
-    - '// @input float ghostAboveBarCm = 0.5 {"hint":"How far the ghost platform sits above the bar", "widget":"slider", "min":-10, "max":20, "step":0.5}'
+    - '// @input float barDistanceCm = 150 {"hint":"Distance of the target line in front of the start position", "widget":"slider", "min":60, "max":200, "step":5}'
+    - '// @input float barWidthCm = 42 {"hint":"Target line width", "widget":"slider", "min":20, "max":120, "step":1}'
+    - "// @input float barThicknessCm = 4 {\"hint\":\"Height of the target line's grab area\", \"widget\":\"slider\", \"min\":1, \"max\":10, \"step\":0.5}"
+    - '// @input float hudOffsetXCm = -10 {"hint":"Horizontal offset of the workout panel center from the line center (to the right)", "widget":"slider", "min":-30, "max":30, "step":0.5}'
+    - '// @input float hudOffsetYCm = -16 {"hint":"Height of the workout panel center relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
+    - '// @input float ghostHeightCm = 46 {"hint":"Height of the hologram ghost figure", "widget":"slider", "min":20, "max":100, "step":1}'
+    - '// @input float ghostGapCm = 2 {"hint":"Gap between the right end of the line and the ghost platform", "widget":"slider", "min":0, "max":20, "step":0.5}'
+    - '// @input float ghostAboveBarCm = -3 {"hint":"How far the ghost platform sits above the line (negative is below)", "widget":"slider", "min":-10, "max":20, "step":0.5}'
     - '// @input float platformRadiusCm = 7 {"hint":"Radius of the glowing platform under the ghost", "widget":"slider", "min":3, "max":15, "step":0.5}'
-    - "// @input float ghostEyeHeightCm = 165 {\"hint\":\"Eye height of a standing user; the ghost's feet sit this far below the calibrated head\", \"widget\":\"slider\", \"min\":120, \"max\":200, \"step\":1}"
-    - '// @input float chartDistanceCm = 150 {"hint":"Distance of the summary chart in front of the start position", "widget":"slider", "min":80, "max":250, "step":5}'
-    - '// @input float chartBelowHeadCm = 29.5 {"hint":"How far below standing head height the chart center sits (chest height)", "widget":"slider", "min":0, "max":80, "step":1}'
-    - '// @input float promptBelowEyeCm = 18 {"hint":"How far below eye level the start prompt sits", "widget":"slider", "min":0, "max":60, "step":1}'
+    - '// @input float ghostEyeHeightCm = 165 {"hint":"Eye height of a standing user; the floor ring sits this far below the calibrated head", "widget":"slider", "min":120, "max":200, "step":1}'
+    - '// @input float chartDistanceCm = 150 {"hint":"Distance of the summary panel in front of the start position", "widget":"slider", "min":80, "max":250, "step":5}'
+    - '// @input float chartBelowHeadCm = 21 {"hint":"How far below standing head height the summary panel center sits", "widget":"slider", "min":0, "max":80, "step":1}'
+    - '// @input float promptBelowEyeCm = 10 {"hint":"How far below eye level the start panel and countdown sit", "widget":"slider", "min":0, "max":60, "step":1}'
     - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Look"}'
-    - '// @input vec4 barColor = {0.25,0.9,0.85,1} {"hint":"Bar color before the target is reached", "widget":"color"}'
-    - '// @input vec4 barReachedColor = {0.35,1,0.45,1} {"hint":"Bar color once the target depth is reached", "widget":"color"}'
-    - '// @input vec4 shallowColor = {1,0.6,0.2,1} {"hint":"Color of the shallow-rep pulse on the bar", "widget":"color"}'
-    - '// @input vec4 floorRingColor = {0.25,0.9,0.85,1} {"hint":"Color of the glowing ring on the floor where the user stood at calibration", "widget":"color"}'
-    - '// @input vec4 ghostLastColor = {0.2,0.9,1,1} {"hint":"Ghost tint when replaying the last rep", "widget":"color"}'
-    - '// @input vec4 ghostIdealColor = {0.3,1,0.45,1} {"hint":"Ghost tint when showing the ideal rep", "widget":"color"}'
-    - '// @input bool ghostFacesLeft = true {"hint":"Turn the side-on ghost to face toward the bar (left) instead of away"}'
-    - '// @input float minTargetCm = 10 {"hint":"Smallest target depth the bar can be dragged to", "widget":"slider", "min":5, "max":40, "step":1}'
-    - '// @input float maxTargetCm = 80 {"hint":"Largest target depth the bar can be dragged to", "widget":"slider", "min":40, "max":120, "step":1}'
-    - '// @input float confirmSeconds = 1.5 {"hint":"Seconds the calibration confirmation stays visible", "widget":"slider", "min":0.5, "max":5, "step":0.1}'
+    - '// @input vec4 floorRingColor = {0,0.898,1,1} {"hint":"Color of the glowing ring on the floor where the user stood at calibration", "widget":"color"}'
+    - '// @input vec4 ghostLastColor = {0,0.898,1,1} {"hint":"Ghost tint when replaying the last rep", "widget":"color"}'
+    - '// @input vec4 ghostIdealColor = {1,0.176,0.584,1} {"hint":"Ghost tint when showing the ideal rep", "widget":"color"}'
+    - '// @input bool ghostFacesLeft = true {"hint":"Turn the side-on ghost to face toward the line (left) instead of away"}'
+    - '// @input float minTargetCm = 10 {"hint":"Smallest target depth the line can be dragged to", "widget":"slider", "min":5, "max":40, "step":1}'
+    - '// @input float maxTargetCm = 80 {"hint":"Largest target depth the line can be dragged to", "widget":"slider", "min":40, "max":120, "step":1}'
+    - '// @input float lungeTargetCm = 30 {"hint":"Default lunge target depth (head drop)", "widget":"slider", "min":10, "max":60, "step":1}'
     - '// @ui {"widget":"group_end"}'

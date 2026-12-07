@@ -3,6 +3,9 @@
 // of the figure root and are posed in the figure's side plane (local XY): +X is the way
 // the figure faces, +Y is up, Z separates the left and right limbs.
 // All lengths are in cm for a 175 cm body; scale the root to resize the figure.
+// Drawn as a hologram: dim body with a bright fresnel-style rim and a scan band sweeping up the body.
+
+import {NeonMesh, addMesh, appendGlowBand, glowMaterial} from "./NeonKit"
 
 export const BODY = {
   ankleY: 8,
@@ -74,7 +77,8 @@ export class GhostFigure {
   fullDepthCm = 50
 
   // Builds one skinned mesh per tint, all driven by the same bones; only the active tint is drawn.
-  constructor(parent: SceneObject, material: Material, tints: vec4[]) {
+  // withScan adds the sweeping scan band (the main figure has it, trail echoes do not).
+  constructor(parent: SceneObject, material: Material, tints: vec4[], withScan: boolean = true) {
     this.root = global.scene.createSceneObject("GhostFigure")
     this.root.setParent(parent)
     const skin = this.root.createComponent("Component.Skin") as Skin
@@ -121,19 +125,51 @@ export class GhostFigure {
       this.tints.push(tints[t])
       this.visuals.push(meshObj)
     }
+    if (withScan) {
+      this.scanMesh = new NeonMesh()
+      appendGlowBand(this.scanMesh, 70, 1.2, 5, new vec4(1, 1, 1, 0.5), 0)
+      this.scan = addMesh(this.root, "GhostScan", this.scanMesh, glowMaterial(material))
+      this.scanTint = tints[0]
+    }
     this.setDepth(0)
   }
+
+  private scan: SceneObject | null = null
+  private scanMesh: NeonMesh | null = null
+  private scanTint: vec4 = new vec4(1, 1, 1, 1)
+  private scanT = 0
+  private flickerT = 0
 
   // Shows the mesh whose tint matches; the others are hidden.
   setTint(tint: vec4): void {
     for (let t = 0; t < this.tints.length; t++) this.visuals[t].enabled = this.tints[t].equal(tint)
+    this.scanTint = tint
+  }
+
+  // Shows the tint by index (for trail echoes built with dimmed tints).
+  setTintIndex(index: number): void {
+    for (let t = 0; t < this.visuals.length; t++) this.visuals[t].enabled = t === index
+  }
+
+  // Per-frame hologram animation: the scan band sweeps from the feet to above the head with a faint shimmer.
+  update(dt: number): void {
+    if (!this.scan) return
+    this.scanT = (this.scanT + dt / 1.8) % 1
+    this.flickerT += dt
+    const top = this.pose.hipY + BODY.pelvis + BODY.torso + BODY.neck + BODY.headR * 2
+    const y = this.scanT * (top + 10) - 5
+    this.scan.getTransform().setLocalPosition(new vec3(-0.3 * (STANDING_HIP_Y - this.pose.hipY), y, 0))
+    const fade = Math.sin(this.scanT * Math.PI)
+    const shimmer = 0.85 + 0.15 * Math.sin(this.flickerT * 37) * Math.sin(this.flickerT * 13)
+    this.scanMesh.tintRange(this.scanMesh.all, this.scanTint, fade * shimmer)
+    this.scanMesh.commit()
   }
 
   // Dim body color with a brighter rim where the surface turns away from the viewer.
   private writeColors(tint: vec4): void {
     for (let v = 0; v < this.vertexEdge.length; v++) {
       const e = this.vertexEdge[v]
-      const k = 0.22 + 0.78 * e * e
+      const k = 0.08 + 0.92 * e * e * e
       const o = v * this.stride
       this.vertexData[o + 6] = tint.x * k
       this.vertexData[o + 7] = tint.y * k

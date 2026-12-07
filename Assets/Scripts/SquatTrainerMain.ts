@@ -1,16 +1,40 @@
 import {Interactable} from "SpectaclesInteractionKit.lspkg/Components/Interaction/Interactable/Interactable"
 import {RepTracker, RepRecord, HeadSample, TracePoint, describeSet, idealRepTrace, sampleTrace, traceDuration} from "./RepTracker"
-import {SquatTrainerUI, ChartRep} from "./SquatTrainerUI"
-import {buildBox} from "./MeshShapes"
+import {SquatTrainerUI, ChartRep, SummaryData, EXERCISE_NAMES} from "./SquatTrainerUI"
 import {GhostFigure, STANDING_HIP_Y} from "./GhostFigure"
-import {newColorBuilder, appendRing, glowMaterial, addGlowObject, scaleColor} from "./GlowShapes"
 import {FeedbackFx} from "./FeedbackFx"
+import {NEON, NeonMesh, addMesh, appendRing, glowMaterial, scaled} from "./NeonKit"
+import {
+  ExerciseKind,
+  Grade,
+  LungeSide,
+  StreakCounter,
+  WallSitTracker,
+  LungeCounter,
+  gradeRep,
+  scoreSet,
+  gradeHold,
+  formatRaceTime,
+  formatDelta,
+  countdownLabel,
+  COUNTDOWN_STEP_S,
+  COUNTDOWN_GO_S,
+} from "./WorkoutLogic"
 
 export type GhostMode = "last" | "ideal"
 
+const GOAL_REPS = 10
+
+export const GRADE_COLORS: {[g: string]: vec4} = {
+  PERFECT: NEON.magenta,
+  GREAT: NEON.cyan,
+  GOOD: NEON.white,
+  "TOO SHALLOW": NEON.amber,
+}
+
 @component
 export class SquatTrainerMain extends BaseScriptComponent {
-  @ui.label("Squat Trainer: reads head height, counts reps, drives bar, ghost and chart")
+  @ui.label("Squat Trainer: reads head height, runs squat, wall sit and lunge sets, drives the target line, ghost and summary")
   @ui.separator
   @ui.group_start("Scene")
   @input
@@ -18,71 +42,66 @@ export class SquatTrainerMain extends BaseScriptComponent {
   head: SceneObject
 
   @input
-  @hint("UI module with prompt, rep HUD, buttons and chart")
+  @hint("UI module with start panel, countdown, workout panel and summary")
   ui: SquatTrainerUI
 
   @input
-  @hint("Target bar object; the bar mesh and drag handle are built on it")
+  @hint("Target line object; the neon line and drag handle are built on it")
   targetBar: SceneObject
 
   @input
-  @hint("Ghost root object; the see-through figure is built under it")
+  @hint("Ghost root object; the hologram figure is built under it")
   ghost: SceneObject
 
   @input
-  @hint("Unlit material cloned for the bar")
+  @hint("Unlit material (kept for compatibility; not used by the neon look)")
   baseMaterial: Material
 
   @input
-  @hint("Vertex color material cloned for the ghost (drawn additive)")
+  @hint("Vertex color material cloned for the ghost, line and effects (drawn additive)")
   ghostMaterial: Material
   @ui.group_end
 
   @ui.group_start("Layout (cm)")
   @input
-  @hint("Distance of the bar in front of the start position")
+  @hint("Distance of the target line in front of the start position")
   @widget(new SliderWidget(60, 200, 5))
   barDistanceCm: number = 150
 
   @input
-  @hint("Bar width")
+  @hint("Target line width")
   @widget(new SliderWidget(20, 120, 1))
   barWidthCm: number = 42
 
   @input
-  @hint("Bar thickness")
+  @hint("Height of the target line's grab area")
   @widget(new SliderWidget(1, 10, 0.5))
   barThicknessCm: number = 4
 
   @input
-  @hint("Horizontal offset of the HUD and buttons from the bar center (to the right)")
+  @hint("Horizontal offset of the workout panel center from the line center (to the right)")
   @widget(new SliderWidget(-30, 30, 0.5))
-  hudOffsetXCm: number = -2.5
+  hudOffsetXCm: number = -10
 
   @input
-  @hint("Height of the HUD center relative to the standing head")
+  @hint("Height of the workout panel center relative to the standing head")
   @widget(new SliderWidget(-45, 10, 0.5))
-  hudOffsetYCm: number = -14.5
+  hudOffsetYCm: number = -16
 
   @input
-  @hint("Height of the button row relative to the standing head")
-  @widget(new SliderWidget(-45, 10, 0.5))
-  buttonsOffsetYCm: number = -1.5
-
-  @input
-  @hint("Height of the miniature ghost figure")
+  @hint("Height of the hologram ghost figure")
   @widget(new SliderWidget(20, 100, 1))
-  ghostHeightCm: number = 42
+  ghostHeightCm: number = 46
 
   @input
-  @hint("Gap between the right end of the bar and the ghost platform")
+  @hint("Gap between the right end of the line and the ghost platform")
   @widget(new SliderWidget(0, 20, 0.5))
   ghostGapCm: number = 2
 
   @input
-  @hint("How far the ghost platform sits above the bar")
+  @hint("How far the ghost platform sits above the line (negative is below)")
   @widget(new SliderWidget(-10, 20, 0.5))
-  ghostAboveBarCm: number = 0.5
+  ghostAboveBarCm: number = -3
 
   @input
   @hint("Radius of the glowing platform under the ghost")
@@ -90,85 +109,86 @@ export class SquatTrainerMain extends BaseScriptComponent {
   platformRadiusCm: number = 7
 
   @input
-  @hint("Eye height of a standing user; the ghost's feet sit this far below the calibrated head")
+  @hint("Eye height of a standing user; the floor ring sits this far below the calibrated head")
   @widget(new SliderWidget(120, 200, 1))
   ghostEyeHeightCm: number = 165
 
   @input
-  @hint("Distance of the summary chart in front of the start position")
+  @hint("Distance of the summary panel in front of the start position")
   @widget(new SliderWidget(80, 250, 5))
   chartDistanceCm: number = 150
 
   @input
-  @hint("How far below standing head height the chart center sits (chest height)")
+  @hint("How far below standing head height the summary panel center sits")
   @widget(new SliderWidget(0, 80, 1))
-  chartBelowHeadCm: number = 29.5
+  chartBelowHeadCm: number = 21
 
   @input
-  @hint("How far below eye level the start prompt sits")
+  @hint("How far below eye level the start panel and countdown sit")
   @widget(new SliderWidget(0, 60, 1))
-  promptBelowEyeCm: number = 18
+  promptBelowEyeCm: number = 10
   @ui.group_end
 
   @ui.group_start("Look")
   @input
-  @hint("Bar color before the target is reached")
-  @widget(new ColorWidget())
-  barColor: vec4 = new vec4(0.25, 0.9, 0.85, 1)
-
-  @input
-  @hint("Bar color once the target depth is reached")
-  @widget(new ColorWidget())
-  barReachedColor: vec4 = new vec4(0.35, 1, 0.45, 1)
-
-  @input
-  @hint("Color of the shallow-rep pulse on the bar")
-  @widget(new ColorWidget())
-  shallowColor: vec4 = new vec4(1, 0.6, 0.2, 1)
-
-  @input
   @hint("Color of the glowing ring on the floor where the user stood at calibration")
   @widget(new ColorWidget())
-  floorRingColor: vec4 = new vec4(0.25, 0.9, 0.85, 1)
+  floorRingColor: vec4 = new vec4(0, 0.898, 1, 1)
 
   @input
   @hint("Ghost tint when replaying the last rep")
   @widget(new ColorWidget())
-  ghostLastColor: vec4 = new vec4(0.2, 0.9, 1, 1)
+  ghostLastColor: vec4 = new vec4(0, 0.898, 1, 1)
 
   @input
   @hint("Ghost tint when showing the ideal rep")
   @widget(new ColorWidget())
-  ghostIdealColor: vec4 = new vec4(0.3, 1, 0.45, 1)
+  ghostIdealColor: vec4 = new vec4(1, 0.176, 0.584, 1)
 
   @input
-  @hint("Turn the side-on ghost to face toward the bar (left) instead of away")
+  @hint("Turn the side-on ghost to face toward the line (left) instead of away")
   ghostFacesLeft: boolean = true
 
   @input
-  @hint("Smallest target depth the bar can be dragged to")
+  @hint("Smallest target depth the line can be dragged to")
   @widget(new SliderWidget(5, 40, 1))
   minTargetCm: number = 10
 
   @input
-  @hint("Largest target depth the bar can be dragged to")
+  @hint("Largest target depth the line can be dragged to")
   @widget(new SliderWidget(40, 120, 1))
   maxTargetCm: number = 80
 
   @input
-  @hint("Seconds the calibration confirmation stays visible")
-  @widget(new SliderWidget(0.5, 5, 0.1))
-  confirmSeconds: number = 1.5
+  @hint("Default lunge target depth (head drop)")
+  @widget(new SliderWidget(10, 60, 1))
+  lungeTargetCm: number = 30
   @ui.group_end
 
   readonly tracker = new RepTracker()
+  readonly wallSit = new WallSitTracker()
+  readonly lunge = new LungeCounter()
+  readonly streak = new StreakCounter()
+  grades: Grade[] = []
+  exercise: ExerciseKind = "squat"
   ghostMode: GhostMode = "last"
   barIsGreen = false
   ghostDropCm = 0
   draggingBar = false
+  setNumber = 0
+  setTimeS = 0
+  lastSummary: SummaryData | null = null
 
   private simulated = false
-  private barMaterial: Material
+  private countingDown = false
+  private countdownStartT = 0
+  private setRunning = false
+  private setStartT = 0
+  private lastT = 0
+  private prevDrop = 0
+  private wallDepthSum = 0
+  private wallDepthN = 0
+  private targets: {[k: string]: number} = {}
   private barInteractable: Interactable
   private dragStartPointY = 0
   private dragStartBarY = 0
@@ -176,16 +196,19 @@ export class SquatTrainerMain extends BaseScriptComponent {
   private forward = new vec3(0, 0, -1)
   private right = new vec3(1, 0, 0)
   private faceUser = quat.quatIdentity()
-  private confirmUntil = -1
   private ghostClock = 0
   private ghostPauseS = 1
   private figure: GhostFigure
+  private echoes: GhostFigure[] = []
+  private depthHistory: {t: number; d: number}[] = []
+  private ghostTime = 0
   private fx: FeedbackFx
 
   onAwake(): void {
+    this.targets = {squat: this.tracker.targetCm, wallsit: this.tracker.targetCm, lunge: this.lungeTargetCm}
     this.buildBar()
     this.buildGhost()
-    this.fx = new FeedbackFx(this.sceneObject, this.targetBar, this.barMaterial, this.baseMaterial, this.ghostMaterial, this.barWidthCm, this.floorRingColor)
+    this.fx = new FeedbackFx(this.sceneObject, this.targetBar, this.ghostMaterial, this.barWidthCm, this.floorRingColor)
     this.targetBar.enabled = false
     this.ghost.enabled = false
     this.createEvent("OnStartEvent").bind(() => this.onStart())
@@ -201,51 +224,96 @@ export class SquatTrainerMain extends BaseScriptComponent {
     return this.simulated
   }
 
-  // Feeds one head sample (cm, seconds) into the tracker and refreshes the view.
+  get isCountingDown(): boolean {
+    return this.countingDown
+  }
+
+  get isSetRunning(): boolean {
+    return this.setRunning
+  }
+
+  // Feeds one head sample (cm, seconds) into the trainer and refreshes the view.
   feedSample(t: number, pos: vec3): void {
     this.processSample({t, x: pos.x, y: pos.y, z: pos.z})
   }
 
-  // Starts a new set: hides the chart and runs calibration.
-  startSet(): void {
-    this.tracker.startCalibration()
-    this.ui.hideChart()
-    this.setSetVisible(false)
-    this.ui.setStartLabel("Recalibrate")
-    this.ui.setRepCount(0)
-    this.ui.setHistory([])
-    this.ui.setGauge(0, false)
-    this.ui.setLastDepth("Squat to the bar")
-    this.ui.setStatus("", false)
-    this.placeStartUi()
-    this.ui.showPrompt("Stand tall for 2 seconds", false)
-    this.confirmUntil = -1
+  // Picks the exercise and restarts calibration for it.
+  selectExercise(kind: ExerciseKind): void {
+    this.targets[this.exercise] = this.tracker.targetCm
+    this.exercise = kind
+    this.tracker.setTarget(this.targets[kind])
+    this.ui.setTarget(this.tracker.targetCm, false)
+    this.startSet()
   }
 
-  // Ends the set and shows the summary chart.
+  // Lunges: chooses which leg the next reps count for.
+  setLungeSide(side: LungeSide): void {
+    this.lunge.setSide(side)
+    this.ui.setLungeCounts(this.lunge.left, this.lunge.right, side)
+  }
+
+  // Starts a new set: shows the start panel with the picker and runs calibration.
+  startSet(): void {
+    this.tracker.startCalibration()
+    this.countingDown = false
+    this.setRunning = false
+    this.wallSit.reset()
+    this.lunge.reset()
+    this.streak.reset()
+    this.grades = []
+    this.prevDrop = 0
+    this.wallDepthSum = 0
+    this.wallDepthN = 0
+    this.ui.hideChart()
+    this.ui.hideCountdown()
+    this.setSetVisible(false)
+    this.targetBar.enabled = false
+    this.ui.setPicked(this.exercise)
+    this.ui.setCalibration(0)
+    this.placeStartUi()
+    this.ui.showPrompt("STAND TALL", "HOLD STILL TO CALIBRATE")
+  }
+
+  // Ends the set and shows the summary.
   endSet(): void {
+    if (this.countingDown) return
+    if (this.exercise === "wallsit") {
+      if (!this.setRunning) return
+      this.wallSit.finish()
+      this.tracker.endSet()
+      this.finishSet()
+      return
+    }
     if (!this.tracker.endSet()) return
-    this.showSummary()
+    this.finishSet()
   }
 
   toggleGhost(): void {
     this.ghostMode = this.ghostMode === "last" ? "ideal" : "last"
-    this.ui.setGhostLabel(this.ghostMode === "last" ? "Ghost: Last" : "Ghost: Ideal")
+    this.ui.setGhostLabel(this.ghostMode === "last" ? "GHOST: LAST" : "GHOST: IDEAL")
     this.ghostClock = 0
     this.figure.setTint(this.ghostMode === "last" ? this.ghostLastColor : this.ghostIdealColor)
+    for (const e of this.echoes) e.setTintIndex(this.ghostMode === "last" ? 0 : 1)
   }
 
-  // Sets the target depth and moves the bar to match.
+  // Sets the target depth and moves the line to match.
   setTargetDepth(cm: number): void {
     this.tracker.setTarget(cm)
     this.ui.setTarget(this.tracker.targetCm, false)
     this.layoutAroundBar()
   }
 
+  // World corners of the workout panel, for view checks.
+  workoutPanelCorners(): vec3[] {
+    return this.ui.workoutGlass.worldCorners()
+  }
+
   private onStart(): void {
     this.ui.onStart.add(() => this.startSet())
     this.ui.onGhostToggle.add(() => this.toggleGhost())
     this.ui.onEndSet.add(() => this.endSet())
+    this.ui.onPick.add((k) => this.selectExercise(k))
+    this.ui.onLungeSide.add((s) => this.setLungeSide(s))
     this.ui.setTarget(this.tracker.targetCm, false)
     this.startSet()
   }
@@ -258,76 +326,248 @@ export class SquatTrainerMain extends BaseScriptComponent {
     if (this.tracker.phase === "calibrating") this.placeStartUi()
     this.updateGhost(getDeltaTime())
     this.fx.update(getDeltaTime())
-    if (this.confirmUntil >= 0 && getTime() >= this.confirmUntil) {
-      this.confirmUntil = -1
-      this.ui.hidePrompt()
-    }
   }
 
   private processSample(s: HeadSample): void {
+    this.lastT = s.t
+    if (this.countingDown) {
+      this.updateCountdown(s.t)
+      return
+    }
+    if (this.exercise === "wallsit" && this.setRunning) {
+      this.updateWallSit(s)
+      return
+    }
     const events = this.tracker.update(s)
     for (const e of events) {
-      if (e.kind === "calibrated") this.onCalibrated()
+      if (e.kind === "calibrated") this.onCalibrated(s.t)
       else if (e.kind === "repEnded") this.onRepEnded(e.rep)
-      else if (e.kind === "setEnded") this.showSummary()
+      else if (e.kind === "setEnded") this.finishSet()
     }
+    if (this.tracker.phase === "calibrating") {
+      const p = this.tracker.calibrationProgress
+      this.ui.setCalibration(p)
+      this.ui.showPrompt("STAND TALL", p > 0 ? "CALIBRATING  " + Math.round(p * 100) + "%" : "HOLD STILL TO CALIBRATE")
+      return
+    }
+    if (!this.setRunning) return
+    this.ui.setTimer(formatRaceTime(s.t - this.setStartT))
     if (this.tracker.phase === "inRep") {
       const drop = Math.max(0, this.tracker.repMaxDropCm)
-      if (this.tracker.leaningNow) this.ui.setStatus("leaning", true)
-      else this.ui.setStatus("depth " + Math.round(drop) + " cm", false)
+      if (this.tracker.leaningNow) this.ui.setStatus("LEANING", true)
+      else this.ui.setStatus("DEPTH " + Math.round(drop) + " CM", false)
     }
     this.setBarGreen(this.tracker.targetReached)
     if (this.tracker.phase === "inRep" || this.tracker.phase === "standing") {
       const drop = Math.max(0, this.tracker.currentDropCm)
       this.ui.setGauge(drop, drop >= this.tracker.targetCm || (this.tracker.phase === "inRep" && this.tracker.targetReached))
+      this.checkCrossing(drop)
     }
   }
 
-  private onCalibrated(): void {
+  // Pulses the line when the head drops through it.
+  private checkCrossing(drop: number): void {
+    const target = this.tracker.targetCm
+    if (this.prevDrop < target && drop >= target) this.fx.pulse(NEON.lime)
+    this.prevDrop = drop
+  }
+
+  private onCalibrated(t: number): void {
     this.placeSetContent()
-    this.ui.showPrompt("Calibrated. Squat when ready", true)
-    this.confirmUntil = getTime() + this.confirmSeconds
+    this.ui.hidePrompt()
+    this.countingDown = true
+    this.countdownStartT = t
+    this.targetBar.enabled = true
+    this.setBarGreen(false)
+    this.fx.setLineRest(NEON.cyan)
+    this.fx.placeFloorRing(new vec3(this.anchor.x, this.tracker.standingHeightCm - this.ghostEyeHeightCm, this.anchor.z))
+    this.updateCountdown(t)
+  }
+
+  private updateCountdown(t: number): void {
+    const elapsed = t - this.countdownStartT
+    const label = countdownLabel(elapsed)
+    if (label === null) {
+      this.beginWorkout(t)
+      return
+    }
+    const k = label === "GO" ? (elapsed - 3 * COUNTDOWN_STEP_S) / COUNTDOWN_GO_S : (elapsed % COUNTDOWN_STEP_S) / COUNTDOWN_STEP_S
+    this.ui.setCountdown(label, Math.max(0, Math.min(1, k)))
+  }
+
+  private beginWorkout(t: number): void {
+    this.countingDown = false
+    this.setRunning = true
+    this.setStartT = t
+    this.setNumber++
+    this.ui.hideCountdown()
+    this.ui.setExercise(this.exercise, this.setNumber)
     this.setSetVisible(true)
     this.ghostClock = 0
-    this.fx.placeFloorRing(new vec3(this.anchor.x, this.tracker.standingHeightCm - this.ghostEyeHeightCm, this.anchor.z))
+    this.prevDrop = 0
+    this.ui.setTimer(formatRaceTime(0))
+    this.ui.setStreak(0, false)
+    this.ui.setGauge(0, false)
+    if (this.exercise === "wallsit") {
+      this.ui.setHoldSeconds(0)
+      this.ui.setLastDepth("SINK BELOW THE LINE")
+      this.ui.setStatus("TIMER RUNS WHILE BELOW", false)
+      const best = this.storedFloat("best_hold_s")
+      this.ui.setDelta(best > 0 ? "BEST " + formatRaceTime(best) : "NO BEST YET", true)
+    } else {
+      this.ui.setRepCount(0)
+      this.ui.setLastDepth(this.exercise === "lunge" ? "LUNGE TO THE LINE" : "SQUAT TO THE LINE")
+      this.ui.setStatus("", false)
+      if (this.exercise === "lunge") this.ui.setLungeCounts(0, 0, this.lunge.side)
+    }
+  }
+
+  private updateWallSit(s: HeadSample): void {
+    const drop = Math.max(0, this.tracker.standingHeightCm - s.y)
+    const before = this.wallSit.phase
+    const ended = this.wallSit.update(s.t, drop, this.tracker.targetCm)
+    const w = this.wallSit
+    this.ui.setGauge(drop, w.phase === "holding")
+    this.checkCrossing(drop)
+    this.setBarGreen(w.phase === "holding")
+    if (w.phase === "holding") {
+      this.wallDepthSum += drop
+      this.wallDepthN++
+    }
+    this.ui.setHoldSeconds(w.holdSeconds)
+    this.ui.setTimer(formatRaceTime(w.holdSeconds))
+    const best = this.storedFloat("best_hold_s")
+    if (best > 0 && w.phase !== "waiting") this.ui.setDelta(formatDelta(w.holdSeconds - best), w.holdSeconds >= best)
+    if (w.phase === "holding") {
+      this.ui.setStatus("HOLDING", false)
+      this.ui.setLastDepth("DEPTH " + Math.round(drop) + " CM")
+    } else if (w.phase === "paused") {
+      this.ui.setStatus("PAUSED  ·  GO LOWER", true)
+    }
+    if (before === "waiting" && w.phase === "holding") this.fx.sparkle(NEON.lime)
+    if (ended) {
+      this.tracker.endSet()
+      this.finishSet()
+    }
   }
 
   private onRepEnded(rep: RepRecord): void {
-    this.ui.setRepCount(rep.index)
-    this.ui.setHistory(this.tracker.reps.map((r) => r.shallow))
-    this.ui.setLastDepth("Last rep " + Math.round(rep.depthCm) + " cm")
-    if (rep.shallow) {
-      this.ui.showFloat("Too shallow, " + Math.max(1, Math.round(rep.targetCm - rep.depthCm)) + " cm short", false)
-      this.fx.play(false, this.shallowColor)
-    } else {
-      this.ui.showFloat("Good depth " + Math.round(rep.depthCm) + " cm", true)
-      this.fx.play(true, this.barReachedColor)
+    const grade = gradeRep(rep)
+    this.grades.push(grade)
+    const before = this.streak.current
+    const n = this.streak.add(grade)
+    let count = rep.index
+    if (this.exercise === "lunge") {
+      const side = this.lunge.add(rep.depthCm)
+      count = this.lunge.left + this.lunge.right
+      this.ui.setLungeCounts(this.lunge.left, this.lunge.right, side)
     }
-    if (rep.leaning) this.ui.setStatus(rep.shallow ? "leaning, too shallow" : "leaning", true)
-    else if (rep.shallow) this.ui.setStatus("too shallow", true)
-    else this.ui.setStatus("good depth", false)
+    this.ui.setRepCount(count)
+    this.ui.bumpCounter(count === GOAL_REPS)
+    this.ui.setStreak(n, n > before)
+    this.ui.setLastDepth("LAST " + Math.round(rep.depthCm) + " CM")
+    const color = GRADE_COLORS[grade]
+    let detail = Math.round(rep.depthCm) + " CM"
+    if (rep.shallow) detail = Math.max(1, Math.round(rep.targetCm - rep.depthCm)) + " CM SHORT"
+    else if (rep.leaning) detail += "  ·  LEANING"
+    this.ui.showGrade(grade, detail, color)
+    this.fx.pulse(color)
+    if (!rep.shallow) this.fx.sparkle(color)
+    if (rep.leaning) this.ui.setStatus(rep.shallow ? "LEANING, TOO SHALLOW" : "LEANING", true)
+    else if (rep.shallow) this.ui.setStatus("TOO SHALLOW", true)
+    else this.ui.setStatus("GOOD DEPTH", false)
     if (this.ghostMode === "last") this.ghostClock = 0
   }
 
-  private showSummary(): void {
+  // Ends the running set: stops the timer, scores it, stores bests and shows the summary panel.
+  private finishSet(): void {
+    if (!this.setRunning) return
+    this.setRunning = false
+    this.setTimeS = this.exercise === "wallsit" ? this.wallSit.holdSeconds : Math.max(0, this.lastT - this.setStartT)
     this.setSetVisible(false)
-    this.ui.hidePrompt()
-    this.ui.setStartLabel("Start")
-    const reps = this.tracker.reps
-    const analysis = this.tracker.analysis()
-    const chart: ChartRep[] = reps.map((r) => ({
-      index: r.index,
-      depthCm: r.depthCm,
-      shallow: r.shallow,
-      dropped: analysis.droppedAtRep !== null && r.index >= analysis.droppedAtRep,
-    }))
+    this.targetBar.enabled = false
+    const name = EXERCISE_NAMES[this.exercise]
+    let data: SummaryData
+    if (this.exercise === "wallsit") {
+      const hold = this.wallSit.holdSeconds
+      const best = this.storedFloat("best_hold_s")
+      const pb = hold > 0 && hold > best
+      if (pb) this.storeFloat("best_hold_s", hold)
+      const avg = this.wallDepthN > 0 ? this.wallDepthSum / this.wallDepthN : 0
+      data = {
+        exercise: this.exercise,
+        title: "SET " + this.setNumber + " COMPLETE  ·  " + name,
+        gradeLetter: gradeHold(hold),
+        stats: [
+          {label: "HOLD TIME", value: formatRaceTime(hold)},
+          {label: "PREVIOUS BEST", value: best > 0 ? formatRaceTime(best) : "--"},
+          {label: "VS BEST", value: best > 0 ? formatDelta(hold - best) : "--", color: best > 0 ? (hold >= best ? NEON.lime : NEON.red) : NEON.white},
+          {label: "AVG DEPTH", value: Math.round(avg) + " CM"},
+        ],
+        reps: [],
+        targetCm: this.tracker.targetCm,
+        summary: hold > 0 ? "HELD " + hold.toFixed(1) + " S BELOW THE LINE" : "NO HOLD BELOW THE LINE",
+        warn: hold <= 0,
+        personalBest: pb,
+      }
+    } else {
+      const reps = this.tracker.reps
+      const analysis = this.tracker.analysis()
+      const score = scoreSet(this.grades, reps.map((r) => r.depthCm))
+      const key = "best_points_" + this.exercise
+      const best = this.storedFloat(key)
+      const pb = reps.length > 0 && score.points > best
+      if (pb) this.storeFloat(key, score.points)
+      const chart: ChartRep[] = reps.map((r, i) => ({
+        index: r.index,
+        depthCm: r.depthCm,
+        shallow: r.shallow,
+        dropped: analysis.droppedAtRep !== null && r.index >= analysis.droppedAtRep,
+        label: this.exercise === "lunge" ? (this.lunge.sides[i] === "right" ? "R" : "L") : undefined,
+      }))
+      const stats =
+        this.exercise === "lunge"
+          ? [
+              {label: "REPS", value: "" + reps.length},
+              {label: "LEFT / RIGHT", value: this.lunge.left + " / " + this.lunge.right},
+              {label: "SET TIME", value: formatRaceTime(this.setTimeS)},
+              {label: "AVG DEPTH", value: Math.round(score.averageDepthCm) + " CM"},
+            ]
+          : [
+              {label: "REPS", value: "" + reps.length},
+              {label: "BEST STREAK", value: "x" + this.streak.best, color: NEON.magenta},
+              {label: "SET TIME", value: formatRaceTime(this.setTimeS)},
+              {label: "AVG DEPTH", value: Math.round(score.averageDepthCm) + " CM"},
+            ]
+      data = {
+        exercise: this.exercise,
+        title: "SET " + this.setNumber + " COMPLETE  ·  " + name,
+        gradeLetter: score.letter,
+        stats,
+        reps: chart,
+        targetCm: this.tracker.targetCm,
+        summary: describeSet(reps, analysis).toUpperCase(),
+        warn: analysis.droppedAtRep !== null,
+        personalBest: pb,
+      }
+    }
+    this.lastSummary = data
     const standing = this.tracker.standingHeightCm
     const pos = this.anchor.add(this.forward.uniformScale(this.chartDistanceCm)).add(new vec3(0, standing - this.chartBelowHeadCm - this.anchor.y, 0))
     this.ui.placeChart(pos, this.faceUser)
-    this.ui.showChart(chart, this.tracker.targetCm, describeSet(reps, analysis), analysis.droppedAtRep !== null)
+    this.ui.showSummary(data)
   }
 
-  // Captures the start pose from the head and places the prompt in front of it.
+  private storedFloat(key: string): number {
+    const store = global.persistentStorageSystem.store
+    return store.has(key) ? store.getFloat(key) : 0
+  }
+
+  private storeFloat(key: string, value: number): void {
+    global.persistentStorageSystem.store.putFloat(key, value)
+  }
+
+  // Captures the start pose from the head and places the start panel in front of it.
   private placeStartUi(): void {
     const t = this.head.getTransform()
     const p = t.getWorldPosition()
@@ -339,11 +579,9 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.faceUser = quat.lookAt(this.forward.uniformScale(-1), vec3.up())
     this.anchor = p
     this.ui.placePrompt(p.add(this.forward.uniformScale(this.barDistanceCm)).add(new vec3(0, -this.promptBelowEyeCm, 0)), this.faceUser)
-    const c = p.add(this.forward.uniformScale(this.barDistanceCm))
-    this.ui.placeButtons(this.at(c, this.hudOffsetXCm, p.y + this.buttonsOffsetYCm), this.faceUser)
   }
 
-  // Places bar, HUD, buttons and ghost around the calibrated standing position.
+  // Places the line, panel and ghost around the calibrated standing position.
   private placeSetContent(): void {
     const standing = this.tracker.standingHeightCm
     this.anchor = new vec3(this.anchor.x, standing, this.anchor.z)
@@ -352,22 +590,23 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private layoutAroundBar(): void {
     const standing = this.tracker.standingHeightCm
-    const c = this.anchor.add(this.forward.uniformScale(this.barDistanceCm))
     const barY = standing - this.tracker.targetCm
+    const c = this.anchor.add(this.forward.uniformScale(this.barDistanceCm))
     const bt = this.targetBar.getTransform()
     bt.setWorldPosition(new vec3(c.x, barY, c.z))
     bt.setWorldRotation(this.faceUser)
-    this.placeHudAndButtons(barY)
+    this.placeAroundLine(barY)
   }
 
-  private placeHudAndButtons(barY: number): void {
+  private placeAroundLine(barY: number): void {
     const c = this.anchor.add(this.forward.uniformScale(this.barDistanceCm))
     const head = this.tracker.standingHeightCm
-    // HUD and buttons stay at fixed heights relative to the standing head so they remain in view
-    // both standing and at the bottom of a squat; the bar and ghost follow the target depth.
+    // The panel stays at a fixed height relative to the standing head so it remains in view
+    // both standing and at the bottom of a squat; the line, its label and the ghost follow the target depth.
+    // The panel is curved around the user, so its center is pushed back by the curve depth at the edge.
     this.ui.placeHud(this.at(c, this.hudOffsetXCm, head + this.hudOffsetYCm), this.faceUser)
-    this.ui.placeButtons(this.at(c, this.hudOffsetXCm, head + this.buttonsOffsetYCm), this.faceUser)
-    // Miniature ghost stands on its platform just right of the bar end, slightly above it.
+    this.ui.placeTargetTag(this.at(c, -this.barWidthCm / 2 - 1.5, barY), this.faceUser)
+    this.ui.placeGrade(this.at(c, 0, barY + 2).add(this.forward.uniformScale(-3)), this.faceUser)
     const gt = this.ghost.getTransform()
     gt.setWorldPosition(this.at(c, this.barWidthCm / 2 + this.ghostGapCm + this.platformRadiusCm, barY + this.ghostAboveBarCm))
     gt.setWorldRotation(this.faceUser)
@@ -378,7 +617,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const p = c.add(this.right.uniformScale(x))
     return new vec3(p.x, y, p.z)
   }
-  // Moves the bar to follow the pointer height on the bar's plane and converts it to a target depth.
+
+  // Moves the line to follow the pointer height on its plane and converts it to a target depth.
   private onBarDrag(point: vec3 | null, phase: "start" | "update" | "end"): void {
     if (phase === "end") {
       this.draggingBar = false
@@ -397,10 +637,11 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const wantedY = this.dragStartBarY + (point.y - this.dragStartPointY)
     const target = Math.round(Math.min(this.maxTargetCm, Math.max(this.minTargetCm, standing - wantedY)))
     this.tracker.setTarget(target)
+    this.targets[this.exercise] = target
     const p = bt.getWorldPosition()
     bt.setWorldPosition(new vec3(p.x, standing - target, p.z))
     this.ui.setTarget(target, true)
-    this.placeHudAndButtons(standing - target)
+    this.placeAroundLine(standing - target)
   }
 
   private updateGhost(dt: number): void {
@@ -417,27 +658,38 @@ export class SquatTrainerMain extends BaseScriptComponent {
       this.ghostDropCm = this.ghostClock > dur ? 0 : Math.max(0, sampleTrace(trace, this.ghostClock))
     }
     this.figure.setDepth(this.ghostDropCm)
+    this.figure.update(dt)
+    this.updateEchoes(dt)
+  }
+
+  // Trail: two dim copies replay the ghost's pose a moment later, leaving a short fading streak when it moves.
+  private updateEchoes(dt: number): void {
+    this.ghostTime += dt
+    this.depthHistory.push({t: this.ghostTime, d: this.ghostDropCm})
+    while (this.depthHistory.length > 2 && this.depthHistory[1].t < this.ghostTime - 0.3) this.depthHistory.shift()
+    for (let i = 0; i < this.echoes.length; i++) {
+      const want = this.ghostTime - 0.08 * (i + 1)
+      let d = this.depthHistory[0].d
+      for (const h of this.depthHistory) {
+        if (h.t > want) break
+        d = h.d
+      }
+      this.echoes[i].setDepth(d)
+    }
   }
 
   private setSetVisible(visible: boolean): void {
-    this.targetBar.enabled = visible
-    this.ghost.enabled = visible
+    this.ghost.enabled = visible && this.exercise === "squat"
     this.ui.setHudVisible(visible)
   }
 
   private setBarGreen(green: boolean): void {
     if (green === this.barIsGreen) return
     this.barIsGreen = green
-    this.fx.setBarRest(green ? this.barReachedColor : this.barColor)
+    this.fx.setLineRest(green ? NEON.lime : NEON.cyan)
   }
 
   private buildBar(): void {
-    const mesh = buildBox(this.barWidthCm, this.barThicknessCm, this.barThicknessCm)
-    const visual = this.targetBar.createComponent("Component.RenderMeshVisual") as RenderMeshVisual
-    visual.mesh = mesh
-    this.barMaterial = this.baseMaterial.clone()
-    this.barMaterial.mainPass.baseColor = this.barColor
-    visual.mainMaterial = this.barMaterial
     const collider = this.targetBar.createComponent("Physics.ColliderComponent") as ColliderComponent
     const shape = Shape.createBoxShape()
     shape.size = new vec3(this.barWidthCm + 4, this.barThicknessCm + 8, this.barThicknessCm + 8)
@@ -448,7 +700,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.barInteractable.onDragEnd.add((e) => this.onBarDrag(null, "end"))
   }
 
-  // Builds the side-on human ghost under the ghost root; its feet sit at the root origin.
+  // Builds the side-on hologram ghost under the ghost root; its feet sit at the root origin.
   private buildGhost(): void {
     this.figure = new GhostFigure(this.ghost, this.ghostMaterial, [this.ghostLastColor, this.ghostIdealColor])
     const ft = this.figure.root.getTransform()
@@ -456,15 +708,23 @@ export class SquatTrainerMain extends BaseScriptComponent {
     ft.setLocalScale(new vec3(s, s, s))
     ft.setLocalPosition(new vec3(0, 0.3, 0))
     if (this.ghostFacesLeft) ft.setLocalRotation(quat.angleAxis(Math.PI, vec3.up()))
+    for (let i = 0; i < 2; i++) {
+      const k = i === 0 ? 0.4 : 0.2
+      const echo = new GhostFigure(this.ghost, this.ghostMaterial, [scaled(this.ghostLastColor, k), scaled(this.ghostIdealColor, k)], false)
+      echo.root.name = "GhostTrail" + i
+      const et = echo.root.getTransform()
+      et.setLocalScale(new vec3(s, s, s))
+      et.setLocalPosition(new vec3(0, 0.3, -0.2 * (i + 1)))
+      et.setLocalRotation(ft.getLocalRotation())
+      this.echoes.push(echo)
+    }
     // Glowing round platform: dim disc with a bright rim, lying flat under the feet.
-    const b = newColorBuilder()
-    const up = vec3.up()
-    const u = new vec3(1, 0, 0)
-    const v = new vec3(0, 0, -1)
+    const b = new NeonMesh()
     const r = this.platformRadiusCm
-    appendRing(b, vec3.zero(), u, v, up, 0, r * 0.8, scaleColor(this.ghostLastColor, 0.12), scaleColor(this.ghostLastColor, 0.3), 32)
-    appendRing(b, vec3.zero(), u, v, up, r * 0.8, r, scaleColor(this.ghostLastColor, 0.9), scaleColor(this.ghostLastColor, 0.5), 32)
-    addGlowObject(this.ghost, "GhostPlatform", b, glowMaterial(this.ghostMaterial))
+    appendRing(b, 0, 0, 0, r * 0.8, scaled(this.ghostLastColor, 0.1), scaled(this.ghostLastColor, 0.28), 32)
+    appendRing(b, 0, 0, r * 0.8, r, scaled(this.ghostLastColor, 0.9), scaled(this.ghostLastColor, 0.4), 32)
+    const platform = addMesh(this.ghost, "GhostPlatform", b, glowMaterial(this.ghostMaterial))
+    platform.getTransform().setLocalRotation(quat.angleAxis(-Math.PI / 2, vec3.right()))
   }
 
   // The ghost figure, for tests that pose it and read its bounds.
@@ -479,4 +739,5 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   get ghostStandingHipY(): number {
     return STANDING_HIP_Y
-  }}
+  }
+}

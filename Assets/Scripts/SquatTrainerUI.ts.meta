@@ -30,18 +30,11 @@
   ScriptInputsHidden:
     chartMaterial: false
     chartScale: false
-    chartWidthCm: false
+    curveRadiusCm: false
     floatRiseCm: false
     floatSeconds: false
-    gaugeHeightCm: false
     gaugeMaxCm: false
-    gaugeOffset: false
     glowSourceMaterial: false
-    goodColor: false
-    tealColor: false
-    textColor: false
-    uiScale: false
-    warnColor: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -51,16 +44,9 @@
   Attachments:
     []
   DefaultScriptInputs:
-    - textColor: !<Vec4> {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
-      tealColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
-      warnColor: !<Vec4> {x: 1.000000, y: 0.750000, z: 0.350000, w: 1.000000}
-      goodColor: !<Vec4> {x: 0.450000, y: 0.950000, z: 0.550000, w: 1.000000}
-      uiScale: 1.250000
-      chartScale: 0.500000
-      chartWidthCm: !<float> 70.000000
+    - curveRadiusCm: !<float> 150.000000
       gaugeMaxCm: !<float> 55.000000
-      gaugeHeightCm: !<float> 34.000000
-      gaugeOffset: !<Vec2> {x: -25.000000, y: 8.000000}
+      chartScale: 0.500000
       floatSeconds: 1.400000
       floatRiseCm: !<float> 8.000000
       chartMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
@@ -69,25 +55,16 @@
     -
       {}
   InputLines:
-    - '// @ui {"widget":"label", "label":"Squat Trainer UI: prompt, rep HUD, depth gauge, buttons and summary chart"}'
+    - '// @ui {"widget":"label", "label":"Squat Trainer UI: start panel with exercise picker, countdown, curved neon workout panel, grade popups and summary"}'
     - '// @ui {"widget":"separator"}'
-    - '// @ui {"widget":"group_start", "label":"Palette"}'
-    - '// @input vec4 textColor = {1,1,1,1} {"hint":"Primary text color", "widget":"color"}'
-    - '// @input vec4 tealColor = {0.25,0.9,0.85,1} {"hint":"Accent color for progress and neutral highlights", "widget":"color"}'
-    - '// @input vec4 warnColor = {1,0.6,0.2,1} {"hint":"Color for warnings such as too shallow and leaning", "widget":"color"}'
-    - '// @input vec4 goodColor = {0.35,1,0.55,1} {"hint":"Color for good reps and reached depth", "widget":"color"}'
-    - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Layout"}'
-    - '// @input float uiScale = 1.25 {"hint":"Scale of the prompt, HUD and buttons; 1 is laid out for 120 cm, 1.25 for 150 cm", "widget":"slider", "min":0.5, "max":2, "step":0.05}'
-    - '// @input float chartScale = 0.5 {"hint":"Chart bar height in cm per cm of squat depth", "widget":"slider", "min":0.1, "max":1, "step":0.05}'
-    - '// @input float chartWidthCm = 64 {"hint":"Chart width in cm", "widget":"slider", "min":20, "max":120, "step":1}'
-    - '// @input float gaugeMaxCm = 55 {"hint":"Depth shown at the bottom of the gauge", "widget":"slider", "min":30, "max":100, "step":1}'
-    - '// @input float gaugeHeightCm = 34 {"hint":"Gauge height in cm", "widget":"slider", "min":10, "max":60, "step":0.5}'
-    - '// @input vec2 gaugeOffset = {-26.5,8} {"hint":"Gauge position relative to the HUD center (x to the right, y up)"}'
-    - '// @input float floatSeconds = 1.4 {"hint":"Seconds a floating feedback label takes to rise and fade", "widget":"slider", "min":0.5, "max":3, "step":0.1}'
-    - '// @input float floatRiseCm = 8 {"hint":"Distance in cm a floating feedback label rises", "widget":"slider", "min":2, "max":20, "step":0.5}'
+    - '// @input float curveRadiusCm = 150 {"hint":"Radius of the panel curve; equal to the viewing distance wraps panels around the user", "widget":"slider", "min":60, "max":400, "step":5}'
+    - '// @input float gaugeMaxCm = 55 {"hint":"Depth shown at the bottom of the gauge rail", "widget":"slider", "min":30, "max":100, "step":1}'
+    - '// @input float chartScale = 0.3 {"hint":"Chart bar height in cm per cm of depth", "widget":"slider", "min":0.1, "max":1, "step":0.05}'
+    - '// @input float floatSeconds = 0.6 {"hint":"Seconds a grade word takes to rise and fade", "widget":"slider", "min":0.3, "max":2, "step":0.05}'
+    - '// @input float floatRiseCm = 10 {"hint":"Distance in cm a grade word rises", "widget":"slider", "min":2, "max":20, "step":0.5}'
     - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Materials"}'
-    - '// @input Asset.Material chartMaterial {"hint":"Unlit material cloned for chart bars and the gauge"}'
-    - '// @input Asset.Material glowSourceMaterial {"hint":"Vertex color material cloned for the progress ring and history dots (drawn additive)"}'
+    - '// @input Asset.Material chartMaterial {"hint":"Unlit material (kept for compatibility; not used by the neon look)"}'
+    - '// @input Asset.Material glowSourceMaterial {"hint":"Vertex color material cloned for all glass, glow and neon meshes"}'
     - '// @ui {"widget":"group_end"}'

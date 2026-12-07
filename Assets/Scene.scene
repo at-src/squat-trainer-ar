@@ -5,9 +5,9 @@
     - !<own> 0005641c-028d-459a-0000-000000014b4d
     - !<own> f5d74682-203a-4970-81ea-9fa7b88c96bb
     - !<own> 7c4459a6-b7c8-4a9b-9740-c5819ed83ad1
-    - !<own> 12562bd6-eae4-43f4-ac4f-e9cd030772db
     - !<own> 7852b8cf-2804-4156-8024-8f6ddf375139
     - !<own> 4af1e91a-72a4-45e4-b8a2-5937624c5d35
+    - !<own> b9278eaa-414d-4eff-b200-ef9d89b9c62b
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -485,21 +485,6 @@
   ScriptTypes:
     "":
       {}
-- !<SceneObject/12562bd6-eae4-43f4-ac4f-e9cd030772db>
-  PrefabRemaps:
-    []
-  Name: AiPreviewAgent Handler
-  Enabled: true
-  Layers: 1
-  LocalTransform: !<TransformEntity>
-    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
-    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
-    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
-    HasSegmentScaleCompensation: false
-  Children:
-    []
-  Components:
-    - !<own> b3ea9b02-5171-480b-b36e-1a4d3d8376ea
 - !<SceneObject/126f3577-bc27-4a20-8d6e-a511bc459c49>
   PrefabRemaps:
     []
@@ -719,31 +704,17 @@
   Enabled: true
   ScriptAsset: !<reference> 9d058832-d42a-49da-ac85-7ca949558805
   ScriptInputsDefault:
-    textColor: true
-    tealColor: true
-    uiScale: true
-    chartScale: true
+    curveRadiusCm: true
     gaugeMaxCm: true
-    gaugeHeightCm: true
-    gaugeOffset: true
-    floatSeconds: true
-    floatRiseCm: true
   ScriptTypesDefault:
     {}
   ScriptInputs:
     "":
-      textColor: !<Vec4> {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
-      tealColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
-      warnColor: !<Vec4> {x: 1.000000, y: 0.600000, z: 0.200000, w: 1.000000}
-      goodColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.550000, w: 1.000000}
-      uiScale: 1.250000
-      chartScale: 0.500000
-      chartWidthCm: !<float> 64.000000
+      curveRadiusCm: !<float> 150.000000
       gaugeMaxCm: !<float> 55.000000
-      gaugeHeightCm: !<float> 34.000000
-      gaugeOffset: !<Vec2> {x: -25.000000, y: 8.000000}
-      floatSeconds: 1.400000
-      floatRiseCm: !<float> 8.000000
+      chartScale: 0.300000
+      floatSeconds: 0.600000
+      floatRiseCm: !<float> 10.000000
       chartMaterial: !<reference.Material> af920ec5-b98c-44d0-bf1b-1501385ef18d
       glowSourceMaterial: !<reference.Material> 70d03593-c7b4-410a-ae5c-75cb82ee32dc
   ScriptTypes:
@@ -880,6 +851,22 @@
     - !<own> 54130007-65c1-48d3-b9df-0866d8112e01
   Components:
     []
+- !<ScriptComponent/3ce9ebb1-3838-495d-bf85-162d86a024dd>
+  PrefabRemaps:
+    []
+  Name: AgentInspectScript
+  Enabled: true
+  ScriptAsset: !<reference> 0b25079c-f5bf-4c6d-96c4-f43b89dfa213
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/3de2c7ea-1525-465a-9056-68565a4014a7>
   PrefabRemaps:
     []
@@ -1060,6 +1047,22 @@
     - !<own> bf2095b6-c6f8-48c8-b840-e0a6cec0dc99
   Components:
     []
+- !<ScriptComponent/5df22302-c8a0-4788-ad12-e3c1222f7b9d>
+  PrefabRemaps:
+    []
+  Name: AgentInteractScript
+  Enabled: true
+  ScriptAsset: !<reference> 29091811-e792-46be-bfa4-28ddec5f11be
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<ScriptComponent/5f153ad7-2baa-4fd9-a298-0dcfad86da3b>
   PrefabRemaps:
     []
@@ -1955,22 +1958,6 @@
     - !<own> 3de2c7ea-1525-465a-9056-68565a4014a7
   Components:
     []
-- !<ScriptComponent/b3ea9b02-5171-480b-b36e-1a4d3d8376ea>
-  PrefabRemaps:
-    []
-  Name: AgentInspectScript
-  Enabled: true
-  ScriptAsset: !<reference> 0b25079c-f5bf-4c6d-96c4-f43b89dfa213
-  ScriptInputsDefault:
-    {}
-  ScriptTypesDefault:
-    {}
-  ScriptInputs:
-    "":
-      {}
-  ScriptTypes:
-    "":
-      {}
 - !<SceneObject/b463be13-dddb-4b36-a3dd-c344bd3d8ef5>
   PrefabRemaps:
     []
@@ -2046,6 +2033,22 @@
     - !<own> 44097eaf-01da-45fb-8973-3bd8172618de
   Components:
     []
+- !<SceneObject/b9278eaa-414d-4eff-b200-ef9d89b9c62b>
+  PrefabRemaps:
+    []
+  Name: AiPreviewAgent Handler
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 3ce9ebb1-3838-495d-bf85-162d86a024dd
+    - !<own> 5df22302-c8a0-4788-ad12-e3c1222f7b9d
 - !<SceneObject/b93dfa60-41bd-4999-ac0f-4b2f1df2bdaf>
   PrefabRemaps:
     []
@@ -2777,18 +2780,14 @@
   ScriptAsset: !<reference> 244ddb0b-229c-40d9-8114-10fccc440e91
   ScriptInputsDefault:
     barThicknessCm: true
+    hudOffsetYCm: true
     ghostGapCm: true
     ghostEyeHeightCm: true
     chartDistanceCm: true
-    barReachedColor: true
-    shallowColor: true
-    floorRingColor: true
-    ghostLastColor: true
-    ghostIdealColor: true
     ghostFacesLeft: true
     minTargetCm: true
     maxTargetCm: true
-    confirmSeconds: true
+    lungeTargetCm: true
   ScriptTypesDefault:
     {}
   ScriptInputs:
@@ -2802,27 +2801,23 @@
       barDistanceCm: !<float> 150.000000
       barWidthCm: !<float> 42.000000
       barThicknessCm: !<float> 4.000000
-      hudOffsetXCm: -2.500000
-      hudOffsetYCm: -14.500000
-      buttonsOffsetYCm: -1.500000
-      ghostHeightCm: !<float> 42.000000
+      hudOffsetXCm: !<float> -10.000000
+      hudOffsetYCm: !<float> -16.000000
+      ghostHeightCm: !<float> 46.000000
       ghostGapCm: !<float> 2.000000
-      ghostAboveBarCm: 0.500000
+      ghostAboveBarCm: !<float> -3.000000
       platformRadiusCm: !<float> 7.000000
       ghostEyeHeightCm: !<float> 165.000000
       chartDistanceCm: !<float> 150.000000
-      chartBelowHeadCm: 29.500000
-      promptBelowEyeCm: !<float> 18.000000
-      barColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
-      barReachedColor: !<Vec4> {x: 0.350000, y: 1.000000, z: 0.450000, w: 1.000000}
-      shallowColor: !<Vec4> {x: 1.000000, y: 0.600000, z: 0.200000, w: 1.000000}
-      floorRingColor: !<Vec4> {x: 0.250000, y: 0.900000, z: 0.850000, w: 1.000000}
-      ghostLastColor: !<Vec4> {x: 0.200000, y: 0.900000, z: 1.000000, w: 1.000000}
-      ghostIdealColor: !<Vec4> {x: 0.300000, y: 1.000000, z: 0.450000, w: 1.000000}
+      chartBelowHeadCm: !<float> 21.000000
+      promptBelowEyeCm: !<float> 10.000000
+      floorRingColor: !<Vec4> {x: 0.000000, y: 0.898000, z: 1.000000, w: 1.000000}
+      ghostLastColor: !<Vec4> {x: 0.000000, y: 0.898000, z: 1.000000, w: 1.000000}
+      ghostIdealColor: !<Vec4> {x: 1.000000, y: 0.176000, z: 0.584000, w: 1.000000}
       ghostFacesLeft: true
       minTargetCm: !<float> 10.000000
       maxTargetCm: !<float> 80.000000
-      confirmSeconds: 1.500000
+      lungeTargetCm: !<float> 30.000000
   ScriptTypes:
     "":
       {}
