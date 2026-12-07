@@ -292,10 +292,10 @@ export class SquatTrainerUI extends BaseScriptComponent {
   }
 
   private buildButtons(): void {
-    const row = this.makeFlex(this.buttonsRoot, "ButtonRow", FlexDirection.Row, 54, 7, 2)
-    this.startLabel = this.addButton(row, "StartButton", "Start", 14, 6, () => this._onStart.invoke())
-    this.ghostLabel = this.addButton(row, "GhostButton", "Ghost: Last rep", 18, 6, () => this._onGhostToggle.invoke())
-    this.addButton(row, "EndSetButton", "End set", 14, 6, () => this._onEndSet.invoke())
+    const row = this.makeFlex(this.buttonsRoot, "ButtonRow", FlexDirection.Row, 40, 5, 1)
+    this.startLabel = this.addButton(row, "StartButton", "Start", 13, 4.6, () => this._onStart.invoke())
+    this.ghostLabel = this.addButton(row, "GhostButton", "Ghost: Last", 14, 4.6, () => this._onGhostToggle.invoke())
+    this.addButton(row, "EndSetButton", "End set", 10, 4.6, () => this._onEndSet.invoke())
   }
 
   private addButton(row: SceneObject, name: string, label: string, w: number, h: number, onClick: () => void): Text {
@@ -306,7 +306,7 @@ export class SquatTrainerUI extends BaseScriptComponent {
       const btn = so.createComponent(Button.getTypeName()) as Button
       btn.size = new vec3(w, h, 1)
       btn.onTriggerUp.add(onClick)
-      labelText = this.makeText(so, name + "Label", label, "Headline1", w - 0.5, this.textColor)
+      labelText = this.makeText(so, name + "Label", label, "HeadlineXL", w - 0.5, this.textColor)
       labelText.getSceneObject().getTransform().setLocalPosition(new vec3(0, 0, BUTTON_LABEL_Z))
     })
     return labelText

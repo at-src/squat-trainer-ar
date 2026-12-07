@@ -34,19 +34,25 @@
     barThicknessCm: false
     barWidthCm: false
     baseMaterial: false
+    buttonsOffsetYCm: false
     chartBelowHeadCm: false
     chartDistanceCm: false
     confirmSeconds: false
     ghost: false
+    ghostAboveBarCm: false
     ghostEyeHeightCm: false
     ghostFacesLeft: false
+    ghostGapCm: false
+    ghostHeightCm: false
     ghostIdealColor: false
     ghostLastColor: false
     ghostMaterial: false
-    ghostSideCm: false
     head: false
+    hudOffsetXCm: false
+    hudOffsetYCm: false
     maxTargetCm: false
     minTargetCm: false
+    platformRadiusCm: false
     promptBelowEyeCm: false
     targetBar: false
     ui: false
@@ -68,7 +74,13 @@
       barDistanceCm: !<float> 120.000000
       barWidthCm: !<float> 60.000000
       barThicknessCm: !<float> 4.000000
-      ghostSideCm: !<float> 80.000000
+      hudOffsetXCm: !<float> -2.000000
+      hudOffsetYCm: !<float> -16.000000
+      buttonsOffsetYCm: !<float> -1.000000
+      ghostHeightCm: !<float> 45.000000
+      ghostGapCm: !<float> 2.000000
+      ghostAboveBarCm: !<float> 2.000000
+      platformRadiusCm: !<float> 6.000000
       ghostEyeHeightCm: !<float> 165.000000
       chartDistanceCm: !<float> 150.000000
       chartBelowHeadCm: !<float> 30.000000
@@ -97,9 +109,15 @@
     - '// @ui {"widget":"group_end"}'
     - '// @ui {"widget":"group_start", "label":"Layout (cm)"}'
     - '// @input float barDistanceCm = 120 {"hint":"Distance of the bar in front of the start position", "widget":"slider", "min":60, "max":200, "step":5}'
-    - '// @input float barWidthCm = 60 {"hint":"Bar width", "widget":"slider", "min":20, "max":120, "step":1}'
+    - '// @input float barWidthCm = 34 {"hint":"Bar width", "widget":"slider", "min":20, "max":120, "step":1}'
     - '// @input float barThicknessCm = 4 {"hint":"Bar thickness", "widget":"slider", "min":1, "max":10, "step":0.5}'
-    - '// @input float ghostSideCm = 80 {"hint":"Ghost distance to the side of the start position", "widget":"slider", "min":30, "max":200, "step":5}'
+    - '// @input float hudOffsetXCm = -2 {"hint":"Horizontal offset of the HUD and buttons from the bar center (to the right)", "widget":"slider", "min":-30, "max":30, "step":0.5}'
+    - '// @input float hudOffsetYCm = -16 {"hint":"Height of the HUD center relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
+    - '// @input float buttonsOffsetYCm = -1 {"hint":"Height of the button row relative to the standing head", "widget":"slider", "min":-45, "max":10, "step":0.5}'
+    - '// @input float ghostHeightCm = 42 {"hint":"Height of the miniature ghost figure", "widget":"slider", "min":20, "max":100, "step":1}'
+    - '// @input float ghostGapCm = 2 {"hint":"Gap between the right end of the bar and the ghost platform", "widget":"slider", "min":0, "max":20, "step":0.5}'
+    - '// @input float ghostAboveBarCm = 2 {"hint":"How far the ghost platform sits above the bar", "widget":"slider", "min":-10, "max":20, "step":0.5}'
+    - '// @input float platformRadiusCm = 6 {"hint":"Radius of the glowing platform under the ghost", "widget":"slider", "min":3, "max":15, "step":0.5}'
     - "// @input float ghostEyeHeightCm = 165 {\"hint\":\"Eye height of a standing user; the ghost's feet sit this far below the calibrated head\", \"widget\":\"slider\", \"min\":120, \"max\":200, \"step\":1}"
     - '// @input float chartDistanceCm = 150 {"hint":"Distance of the summary chart in front of the start position", "widget":"slider", "min":80, "max":250, "step":5}'
     - '// @input float chartBelowHeadCm = 30 {"hint":"How far below standing head height the chart center sits (chest height)", "widget":"slider", "min":0, "max":80, "step":1}'

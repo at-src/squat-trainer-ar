@@ -3,6 +3,7 @@ import {RepTracker, RepRecord, HeadSample, TracePoint, describeSet, idealRepTrac
 import {SquatTrainerUI, ChartRep} from "./SquatTrainerUI"
 import {buildBox} from "./MeshShapes"
 import {GhostFigure, STANDING_HIP_Y} from "./GhostFigure"
+import {newColorBuilder, appendRing, glowMaterial, addGlowObject, scaleColor} from "./GlowShapes"
 
 export type GhostMode = "last" | "ideal"
 
@@ -45,7 +46,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
   @input
   @hint("Bar width")
   @widget(new SliderWidget(20, 120, 1))
-  barWidthCm: number = 60
+  barWidthCm: number = 34
 
   @input
   @hint("Bar thickness")
@@ -53,9 +54,39 @@ export class SquatTrainerMain extends BaseScriptComponent {
   barThicknessCm: number = 4
 
   @input
-  @hint("Ghost distance to the side of the start position")
-  @widget(new SliderWidget(30, 200, 5))
-  ghostSideCm: number = 80
+  @hint("Horizontal offset of the HUD and buttons from the bar center (to the right)")
+  @widget(new SliderWidget(-30, 30, 0.5))
+  hudOffsetXCm: number = -2
+
+  @input
+  @hint("Height of the HUD center relative to the standing head")
+  @widget(new SliderWidget(-45, 10, 0.5))
+  hudOffsetYCm: number = -18
+
+  @input
+  @hint("Height of the button row relative to the standing head")
+  @widget(new SliderWidget(-45, 10, 0.5))
+  buttonsOffsetYCm: number = -6
+
+  @input
+  @hint("Height of the miniature ghost figure")
+  @widget(new SliderWidget(20, 100, 1))
+  ghostHeightCm: number = 36
+
+  @input
+  @hint("Gap between the right end of the bar and the ghost platform")
+  @widget(new SliderWidget(0, 20, 0.5))
+  ghostGapCm: number = 2
+
+  @input
+  @hint("How far the ghost platform sits above the bar")
+  @widget(new SliderWidget(-10, 20, 0.5))
+  ghostAboveBarCm: number = 1
+
+  @input
+  @hint("Radius of the glowing platform under the ghost")
+  @widget(new SliderWidget(3, 15, 0.5))
+  platformRadiusCm: number = 6
 
   @input
   @hint("Eye height of a standing user; the ghost's feet sit this far below the calibrated head")
@@ -184,7 +215,7 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   toggleGhost(): void {
     this.ghostMode = this.ghostMode === "last" ? "ideal" : "last"
-    this.ui.setGhostLabel(this.ghostMode === "last" ? "Ghost: Last rep" : "Ghost: Ideal")
+    this.ui.setGhostLabel(this.ghostMode === "last" ? "Ghost: Last" : "Ghost: Ideal")
     this.ghostClock = 0
     this.figure.setTint(this.ghostMode === "last" ? this.ghostLastColor : this.ghostIdealColor)
   }
@@ -279,6 +310,8 @@ export class SquatTrainerMain extends BaseScriptComponent {
     this.faceUser = quat.lookAt(this.forward.uniformScale(-1), vec3.up())
     this.anchor = p
     this.ui.placePrompt(p.add(this.forward.uniformScale(this.barDistanceCm)).add(new vec3(0, -this.promptBelowEyeCm, 0)), this.faceUser)
+    const c = p.add(this.forward.uniformScale(this.barDistanceCm))
+    this.ui.placeButtons(this.at(c, this.hudOffsetXCm, p.y + this.buttonsOffsetYCm), this.faceUser)
   }
 
   // Places bar, HUD, buttons and ghost around the calibrated standing position.
@@ -286,9 +319,6 @@ export class SquatTrainerMain extends BaseScriptComponent {
     const standing = this.tracker.standingHeightCm
     this.anchor = new vec3(this.anchor.x, standing, this.anchor.z)
     this.layoutAroundBar()
-    const g = this.anchor.add(this.right.uniformScale(this.ghostSideCm))
-    this.ghost.getTransform().setWorldPosition(new vec3(g.x, standing - this.ghostEyeHeightCm, g.z))
-    this.ghost.getTransform().setWorldRotation(this.faceUser)
   }
 
   private layoutAroundBar(): void {
@@ -303,10 +333,22 @@ export class SquatTrainerMain extends BaseScriptComponent {
 
   private placeHudAndButtons(barY: number): void {
     const c = this.anchor.add(this.forward.uniformScale(this.barDistanceCm))
-    this.ui.placeHud(new vec3(c.x, barY + 11, c.z), this.faceUser)
-    this.ui.placeButtons(new vec3(c.x, barY - 8, c.z), this.faceUser)
+    const head = this.tracker.standingHeightCm
+    // HUD and buttons stay at fixed heights relative to the standing head so they remain in view
+    // both standing and at the bottom of a squat; the bar and ghost follow the target depth.
+    this.ui.placeHud(this.at(c, this.hudOffsetXCm, head + this.hudOffsetYCm), this.faceUser)
+    this.ui.placeButtons(this.at(c, this.hudOffsetXCm, head + this.buttonsOffsetYCm), this.faceUser)
+    // Miniature ghost stands on its platform just right of the bar end, slightly above it.
+    const gt = this.ghost.getTransform()
+    gt.setWorldPosition(this.at(c, this.barWidthCm / 2 + this.ghostGapCm + this.platformRadiusCm, barY + this.ghostAboveBarCm))
+    gt.setWorldRotation(this.faceUser)
   }
 
+  // Point at horizontal offset x (to the user's right) from c, at world height y.
+  private at(c: vec3, x: number, y: number): vec3 {
+    const p = c.add(this.right.uniformScale(x))
+    return new vec3(p.x, y, p.z)
+  }
   // Moves the bar to follow the pointer height on the bar's plane and converts it to a target depth.
   private onBarDrag(point: vec3 | null, phase: "start" | "update" | "end"): void {
     if (phase === "end") {
@@ -380,7 +422,20 @@ export class SquatTrainerMain extends BaseScriptComponent {
   // Builds the side-on human ghost under the ghost root; its feet sit at the root origin.
   private buildGhost(): void {
     this.figure = new GhostFigure(this.ghost, this.ghostMaterial, this.ghostLastColor)
-    if (this.ghostFacesLeft) this.figure.root.getTransform().setLocalRotation(quat.angleAxis(Math.PI, vec3.up()))
+    const ft = this.figure.root.getTransform()
+    const s = this.ghostHeightCm / 175
+    ft.setLocalScale(new vec3(s, s, s))
+    ft.setLocalPosition(new vec3(0, 0.3, 0))
+    if (this.ghostFacesLeft) ft.setLocalRotation(quat.angleAxis(Math.PI, vec3.up()))
+    // Glowing round platform: dim disc with a bright rim, lying flat under the feet.
+    const b = newColorBuilder()
+    const up = vec3.up()
+    const u = new vec3(1, 0, 0)
+    const v = new vec3(0, 0, -1)
+    const r = this.platformRadiusCm
+    appendRing(b, vec3.zero(), u, v, up, 0, r * 0.8, scaleColor(this.ghostLastColor, 0.12), scaleColor(this.ghostLastColor, 0.3), 32)
+    appendRing(b, vec3.zero(), u, v, up, r * 0.8, r, scaleColor(this.ghostLastColor, 0.9), scaleColor(this.ghostLastColor, 0.5), 32)
+    addGlowObject(this.ghost, "GhostPlatform", b, glowMaterial(this.ghostMaterial))
   }
 
   // Hip height of the ghost in body cm, for tests.
